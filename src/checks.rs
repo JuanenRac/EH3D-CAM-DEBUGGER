@@ -1,5 +1,6 @@
 //! What would hurt: each finding has the line of the program, how serious it is and what it is.
 
+use crate::words::Fact;
 use eh3d_parser_gcode::{
     codes, parse_bytes_with, Dialect, InputError, InputLimits, Motion, Program, Segment, Severity,
     Trace,
@@ -18,6 +19,8 @@ pub struct Finding {
     pub line: usize,
     pub level: Level,
     pub message: String,
+    /// What the message says, as values, so that the window can tell it in another language.
+    pub fact: Option<Fact>,
 }
 
 /// A clamp (or any fixture) that the head must not pass over below `height_mm`.
@@ -188,11 +191,21 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
             Severity::Warning => out.push(Finding {
                 line: d.line,
                 level: Level::Warning,
+                fact: Some(Fact::Reader {
+                    code: d.code,
+                    error: false,
+                    hint: false,
+                }),
                 message: format!("the reader says: {} [{}]", d.message, d.code),
             }),
             Severity::Error => out.push(Finding {
                 line: d.line,
                 level: Level::Alert,
+                fact: Some(Fact::Reader {
+                    code: d.code,
+                    error: true,
+                    hint: false,
+                }),
                 message: format!(
                     "the reader could not understand it: {} [{}]",
                     d.message, d.code
@@ -218,12 +231,13 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
             && lo < limits.surface_z - EPS
             && (s.from.x != s.to.x || s.from.y != s.to.y || s.to.z < s.from.z)
         {
-            out.push(Finding { line: s.line, level: Level::Alert, message: format!("a rapid move (G0) goes into the material: Z {:.3} is below the surface ({:.3})", lo, limits.surface_z) });
+            out.push(Finding { line: s.line, level: Level::Alert, fact: Some(Fact::RapidIntoMaterial { z: format!("{lo:.3}"), surface: format!("{:.3}", limits.surface_z) }), message: format!("a rapid move (G0) goes into the material: Z {:.3} is below the surface ({:.3})", lo, limits.surface_z) });
         }
         if !rapid && !s.spindle_on && lo < limits.surface_z - EPS {
             out.push(Finding {
                 line: s.line,
                 level: Level::Warning,
+                fact: Some(Fact::SpindleOff),
                 message: "it cuts with the spindle off".into(),
             });
         }
@@ -231,6 +245,7 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
             out.push(Finding {
                 line: s.line,
                 level: Level::Warning,
+                fact: Some(Fact::NoFeed),
                 message: "a cutting move has no feed in the program (the default feed is used)"
                     .into(),
             });
@@ -240,6 +255,10 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
                 out.push(Finding {
                     line: s.line,
                     level: Level::Warning,
+                    fact: Some(Fact::FeedAbove {
+                        feed: format!("{:.0}", s.feed),
+                        max: format!("{max:.0}"),
+                    }),
                     message: format!(
                         "the feed {:.0} mm/min is above the limit of {:.0}",
                         s.feed, max
@@ -252,7 +271,7 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
             if !rapid && down > EPS && plan_length(s) <= down && s.feed > max {
                 out.push(Finding {
                     line: s.line,
-                    level: Level::Warning,
+                    level: Level::Warning, fact: Some(Fact::PlungeAbove { down: format!("{down:.3}"), feed: format!("{:.0}", s.feed), max: format!("{max:.0}") }),
                     message: format!(
                         "the plunge of {down:.3} mm goes down at {:.0} mm/min, above the plunge limit of {max:.0}",
                         s.feed
@@ -265,6 +284,10 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
                 out.push(Finding {
                     line: s.line,
                     level: Level::Alert,
+                    fact: Some(Fact::BelowMinZ {
+                        z: format!("{lo:.3}"),
+                        min: format!("{min_z:.3}"),
+                    }),
                     message: format!("Z {lo:.3} is below the lowest Z of the machine ({min_z:.3})"),
                 });
             }
@@ -283,6 +306,12 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
                 out.push(Finding {
                     line: s.line,
                     level: Level::Alert,
+                    fact: Some(Fact::OutsideTable {
+                        x: format!("{x:.3}"),
+                        y: format!("{y:.3}"),
+                        width: format!("{w}"),
+                        depth: format!("{d}"),
+                    }),
                     message: format!("({x:.3}, {y:.3}) is outside the table of {w} x {d} mm"),
                 });
             }
@@ -299,7 +328,7 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
                 let b = point_at(s, (k + 1) as f64 / n as f64);
                 for (i, c) in limits.clamps.iter().enumerate() {
                     if let Some((x, y)) = segment_over_clamp(c, a, b) {
-                        out.push(Finding { line: s.line, level: Level::Alert, message: format!("the head passes over the clamp {} at ({x:.2}, {y:.2}) with Z below its height {:.2}", i + 1, c.height_mm) });
+                        out.push(Finding { line: s.line, level: Level::Alert, fact: Some(Fact::OverClamp { number: (i + 1).to_string(), x: format!("{x:.2}"), y: format!("{y:.2}"), height: format!("{:.2}", c.height_mm) }), message: format!("the head passes over the clamp {} at ({x:.2}, {y:.2}) with Z below its height {:.2}", i + 1, c.height_mm) });
                         break 'segment;
                     }
                 }
@@ -313,6 +342,10 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
                 out.push(Finding {
                     line: last.line,
                     level: Level::Warning,
+                    fact: Some(Fact::EndsLow {
+                        z: format!("{:.3}", last.to.z),
+                        end: format!("{z:.3}"),
+                    }),
                     message: format!(
                         "the program ends with the tool at Z {:.3}, below the end height of {z:.3}",
                         last.to.z
@@ -324,6 +357,7 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
             out.push(Finding {
                 line: last.line,
                 level: Level::Warning,
+                fact: Some(Fact::NoEnd),
                 message: "the program does not end with M2 or M30".into(),
             });
         }
@@ -393,6 +427,9 @@ pub fn add_dialect_hint(findings: &mut [Finding], program: &Program) {
         .find(|f| tags.iter().any(|t| f.message.ends_with(t.as_str())))
     {
         f.message.push_str(MARLIN_HINT);
+        if let Some(Fact::Reader { hint, .. }) = &mut f.fact {
+            *hint = true;
+        }
     }
 }
 
@@ -434,7 +471,7 @@ pub fn add_left_on(findings: &mut Vec<Finding>, program: &Program, laser: bool) 
             if let Some(what) = what {
                 findings.push(Finding {
                     line: block.line,
-                    level: Level::Alert,
+                    level: Level::Alert, fact: Some(Fact::LaserSpot { pause: what.starts_with("pauses") }),
                     message: format!(
                         "the program {what} with the laser on at constant power (M3): it burns one spot"
                     ),
@@ -456,6 +493,7 @@ pub fn add_left_on(findings: &mut Vec<Finding>, program: &Program, laser: bool) 
         findings.push(Finding {
             line: last,
             level,
+            fact: Some(Fact::LeftOn { laser }),
             message: format!("the program ends with the {tool} on: no M5, M2 or M30"),
         });
     }

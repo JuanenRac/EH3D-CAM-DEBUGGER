@@ -156,6 +156,19 @@
             "zh": "不需要屏幕的窗口状态：程序、设置、移动和步骤",
             "pt": "o estado da janela sem ecrã: programa, definições, movimentos e passos"
           }
+        },
+        {
+          "name": "words.rs",
+          "desc": {
+            "en": "the findings told in the eight languages",
+            "es": "los hallazgos en los ocho idiomas",
+            "de": "die Befunde in den acht Sprachen",
+            "fr": "les constats dans les huit langues",
+            "it": "i rilievi nelle otto lingue",
+            "ja": "8 言語で伝える検出結果",
+            "zh": "以八种语言说明发现项",
+            "pt": "os achados nas oito línguas"
+          }
         }
       ]
     },

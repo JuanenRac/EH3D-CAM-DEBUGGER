@@ -179,11 +179,13 @@ fn the_json_of_a_check_has_the_numbers_the_extent_and_every_finding() {
             line: 4,
             level: Level::Warning,
             message: "it says \"hello\"".into(),
+            fact: None,
         },
         Finding {
             line: 5,
             level: Level::Alert,
             message: "stop".into(),
+            fact: None,
         },
     ];
     let j = check_json(&t, 12.5, 10.0, 2.5, 1.0, &findings);

@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The window tells the findings in its language:** every finding of the checks, the notices of the reader of G-code included, is shown in the window in the eight languages of the suite, with the same line and the same numbers. The command line, the exit codes and the report keep the English text, which other programs read.
+- **3 more tests** of the Rust code, for the above.
+
 ## [0.1.1] - Printer programs are read as Marlin when no dialect is chosen
 
 - **Third-party notices in every package (`docs/THIRD_PARTY_NOTICES`):** the packages of the releases now carry the copyright notices and licence texts of the Rust crates and of the data the program is built with, and the CI fails when a new dependency or licence is not in the file.

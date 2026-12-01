@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because nothing of this program has been compared with a real machine.
 
-The register has 34 requirements: 25 implemented, 4 prototype, 5 planned and 0 validated. By progress: 25 done, 4 partial, 1 pending and 4 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 34 requirements: 26 implemented, 4 prototype, 4 planned and 0 validated. By progress: 26 done, 4 partial, 0 pending and 4 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -67,7 +67,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | ID | Requirement | State | Progress | Evidence | Test | Limits |
 |---|---|---|---|---|---|---|
 | CDBG-028 | The removal of material is simulated in 3D and the result is compared with the part. | planned | blocked | none | `planned:removal::the_stock_left_matches_the_part` | Needs the 3D view of the window of the suite. |
-| CDBG-029 | The findings are told in the language of the window. | planned | pending | none | `planned:findings_text::a_finding_is_told_in_each_of_the_eight_languages` | The texts of the findings are those of the library, in English. |
+| CDBG-029 | The findings are told in the language of the window. | implemented | done | host-test | `src/words::a_finding_is_told_in_each_of_the_eight_languages` | The command line and the report stay in English; the notices of the reader show the headline of their code. The translations were not checked by native speakers. |
 | CDBG-030 | The clamps are taken from the project of the job. | planned | blocked | none | `planned:project_clamps::the_clamps_of_the_project_are_the_clamps_checked` | Needs the project format of the suite to say where the clamps are. |
 | CDBG-031 | A program is run on a real machine and the time and the findings are compared with what happened. | planned | blocked | none | `planned:real_machine::the_time_and_the_findings_match_a_real_run` | Needs a machine. |
 | CDBG-032 | The window is looked at on a screen and matches the picture the program takes of itself. | planned | blocked | none | `planned:window_screen::the_window_matches_the_reference_picture` | Needs a person at a screen. |

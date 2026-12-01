@@ -583,11 +583,13 @@ fn strict_turns_every_warning_into_an_alert() {
             line: 1,
             level: Level::Warning,
             message: "a".into(),
+            fact: None,
         },
         Finding {
             line: 2,
             level: Level::Alert,
             message: "b".into(),
+            fact: None,
         },
     ];
     assert!(has_alerts(&f));
@@ -722,6 +724,7 @@ fn the_report_lists_the_findings_escaped_and_keeps_its_keys_in_order() {
         line: 3,
         level: Level::Alert,
         message: "say \"hi\"\n".into(),
+        fact: None,
     }];
     let json = check_json(
         &trace_of(vec![cut(3, (0.0, 0.0), (1.0, 0.0), 1.0)]),
