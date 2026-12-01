@@ -57,6 +57,8 @@ pub enum Fact {
     LeftOn {
         laser: bool,
     },
+    /// The program has no move: the checks had nothing to look at.
+    NoMove,
 }
 
 fn language(lang: Lang) -> Language {
@@ -223,6 +225,18 @@ fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
                 "o programa termina com a ferramenta em Z {0}, abaixo da altura final de {1}",
             ],
             &[z, end],
+        ),
+        Fact::NoMove => say(
+            [
+                "no concluyente: el programa no tiene ningún movimiento, así que no se ha comprobado nada",
+                "nicht schlüssig: das Programm hat keine Bewegung, daher wurde nichts geprüft",
+                "non concluant : le programme n'a aucun déplacement, rien n'a donc été vérifié",
+                "non conclusivo: il programma non ha alcun movimento, quindi non è stato controllato nulla",
+                "判定できません：プログラムに動作がないため、何も確認していません",
+                "无法定论：程序没有任何移动，因此未检查任何内容",
+                "inconclusivo: o programa não tem nenhum movimento, por isso nada foi verificado",
+            ],
+            &[],
         ),
         Fact::NoEnd => say(
             [

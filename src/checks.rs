@@ -500,6 +500,48 @@ pub fn add_left_on(findings: &mut Vec<Finding>, program: &Program, laser: bool) 
     findings.sort_by_key(|f| f.line);
 }
 
+/// A program with no move gives the checks nothing to look at: finding nothing in it is not a pass. Added only when nothing else was found.
+pub fn add_nothing_checked(findings: &mut Vec<Finding>, trace: &Trace) {
+    if trace.segments.is_empty() && findings.is_empty() {
+        findings.push(Finding {
+            line: 0,
+            level: Level::Warning,
+            fact: Some(Fact::NoMove),
+            message: "inconclusive: the program has no move, so nothing was checked".into(),
+        });
+    }
+}
+
+/// Whether the only thing there is to say is that there was nothing to check.
+pub fn only_nothing_checked(findings: &[Finding]) -> bool {
+    matches!(findings, [f] if f.fact == Some(Fact::NoMove))
+}
+
+/// `inconclusive_exit_zero` in the text of a settings file: yes gives the exit code 0 back to a check that is only inconclusive. Off when the file does not say it; the other
+/// lines of the file are left alone, and a value that is not yes or no is an error that names its line.
+pub fn inconclusive_exit_zero(text: &str) -> Result<bool, String> {
+    let mut set = false;
+    for (n, raw) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+        let line = raw.split('#').next().unwrap_or("").trim();
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() == "inconclusive_exit_zero" {
+            set = match value.trim().to_ascii_lowercase().as_str() {
+                "yes" | "true" | "on" | "1" => true,
+                "no" | "false" | "off" | "0" => false,
+                other => {
+                    return Err(format!(
+                        "line {}: inconclusive_exit_zero '{other}' must be yes or no",
+                        n + 1
+                    ))
+                }
+            };
+        }
+    }
+    Ok(set)
+}
+
 pub fn has_alerts(findings: &[Finding]) -> bool {
     findings.iter().any(|f| f.level == Level::Alert)
 }

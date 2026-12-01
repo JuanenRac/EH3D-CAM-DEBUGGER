@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A program with no move is not a pass (fix, changes exit codes):** an empty program, or one with nothing but spindle and tool words, said `no findings` and ended with 0 although there was nothing to check. It now has a warning that says the check is inconclusive and ends with 2 (1 with `--strict`), in the text, in `--json` and in the window. New setting `inconclusive_exit_zero` (no) of the file of `--config` gives the exit code 0 back.
+- **1 more test** of the Rust code, for the above.
+
 - **The window tells the findings in its language:** every finding of the checks, the notices of the reader of G-code included, is shown in the window in the eight languages of the suite, with the same line and the same numbers. The command line, the exit codes and the report keep the English text, which other programs read.
 - **3 more tests** of the Rust code, for the above.
 
