@@ -176,6 +176,7 @@ fn finding(level: Level) -> Finding {
         line: 1,
         level,
         message: "x".to_string(),
+        fact: None,
     }
 }
 

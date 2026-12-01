@@ -778,7 +778,11 @@ impl Window {
         };
         fill(
             Msg::FindingLine.tr(self.lang),
-            &[level.tr(self.lang), &f.line.to_string(), &f.message],
+            &[
+                level.tr(self.lang),
+                &f.line.to_string(),
+                &crate::words::finding_words(f, self.lang),
+            ],
         )
     }
 

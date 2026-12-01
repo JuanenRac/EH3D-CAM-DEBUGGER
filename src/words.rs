@@ -1,0 +1,378 @@
+//! The findings told in the language of the window. The command line and the report keep the English message of each finding, which other programs read; the window says the same
+//! fact, with the same numbers, in the language of the person.
+
+use crate::checks::Finding;
+use crate::lang::{fill, Lang};
+use eh3d_parser_common::i18n::{headline, Language};
+
+/// What a finding says, as the kind of the fact and its values (already written with the decimals of the English message).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Fact {
+    /// A notice of the reader of G-code, by its code; `hint` says that the program looks like one for a Marlin printer.
+    Reader {
+        code: &'static str,
+        error: bool,
+        hint: bool,
+    },
+    RapidIntoMaterial {
+        z: String,
+        surface: String,
+    },
+    SpindleOff,
+    NoFeed,
+    FeedAbove {
+        feed: String,
+        max: String,
+    },
+    PlungeAbove {
+        down: String,
+        feed: String,
+        max: String,
+    },
+    BelowMinZ {
+        z: String,
+        min: String,
+    },
+    OutsideTable {
+        x: String,
+        y: String,
+        width: String,
+        depth: String,
+    },
+    OverClamp {
+        number: String,
+        x: String,
+        y: String,
+        height: String,
+    },
+    EndsLow {
+        z: String,
+        end: String,
+    },
+    NoEnd,
+    /// A wait (`G4`) or a pause (`M0`, `M1`) with the laser on at constant power.
+    LaserSpot {
+        pause: bool,
+    },
+    LeftOn {
+        laser: bool,
+    },
+}
+
+fn language(lang: Lang) -> Language {
+    Language::from_tag(lang.code()).unwrap_or(Language::En)
+}
+
+/// The sentence of a template in a language; the order is es, de, fr, it, ja, zh, pt.
+fn pick(lang: Lang, texts: [&'static str; 7]) -> Option<&'static str> {
+    match lang {
+        Lang::En => None,
+        other => Some(texts[other as usize - 1]),
+    }
+}
+
+/// The words of a finding in a language. English, and a finding with no known fact, give its message as it is.
+pub fn finding_words(f: &Finding, lang: Lang) -> String {
+    translated(f.fact.as_ref(), lang).unwrap_or_else(|| f.message.clone())
+}
+
+fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
+    let say = |texts: [&'static str; 7], values: &[&str]| Some(fill(pick(lang, texts)?, values));
+    match fact? {
+        Fact::Reader { code, error, hint } => {
+            let notice = headline(code, language(lang))?;
+            let texts = if *error {
+                [
+                    "el lector no pudo entenderlo: {0} [{1}]",
+                    "der Leser konnte das nicht verstehen: {0} [{1}]",
+                    "le lecteur n'a pas pu le comprendre : {0} [{1}]",
+                    "il lettore non è riuscito a capirlo: {0} [{1}]",
+                    "リーダーが解釈できません：{0} [{1}]",
+                    "读取器无法理解：{0} [{1}]",
+                    "o leitor não conseguiu compreender: {0} [{1}]",
+                ]
+            } else {
+                [
+                    "el lector dice: {0} [{1}]",
+                    "der Leser meldet: {0} [{1}]",
+                    "le lecteur signale : {0} [{1}]",
+                    "il lettore segnala: {0} [{1}]",
+                    "リーダーの通知：{0} [{1}]",
+                    "读取器提示：{0} [{1}]",
+                    "o leitor diz: {0} [{1}]",
+                ]
+            };
+            let mut out = say(texts, &[notice, code])?;
+            if *hint {
+                out.push_str(pick(lang, [
+                    "; parece un programa para una impresora Marlin: elija el dialecto Marlin (--dialect marlin, o la lista de dialectos de la ventana)",
+                    "; das sieht nach einem Programm für einen Marlin-Drucker aus: wählen Sie den Marlin-Dialekt (--dialect marlin oder die Dialektliste des Fensters)",
+                    " ; cela ressemble à un programme pour une imprimante Marlin : choisissez le dialecte Marlin (--dialect marlin, ou la liste des dialectes de la fenêtre)",
+                    "; sembra un programma per una stampante Marlin: scegliere il dialetto Marlin (--dialect marlin, o l'elenco dei dialetti della finestra)",
+                    "。Marlin プリンター用のプログラムのようです。Marlin 方言を選んでください（--dialect marlin、またはウィンドウの方言一覧）",
+                    "；这看起来是 Marlin 打印机的程序：请选择 Marlin 方言（--dialect marlin，或窗口中的方言列表）",
+                    "; parece um programa para uma impressora Marlin: escolha o dialeto Marlin (--dialect marlin, ou a lista de dialetos da janela)",
+                ])?);
+            }
+            Some(out)
+        }
+        Fact::RapidIntoMaterial { z, surface } => say(
+            [
+                "un movimiento rápido (G0) entra en el material: Z {0} está por debajo de la superficie ({1})",
+                "ein Eilgang (G0) fährt ins Material: Z {0} liegt unter der Oberfläche ({1})",
+                "un déplacement rapide (G0) entre dans la matière : Z {0} est sous la surface ({1})",
+                "un movimento rapido (G0) entra nel materiale: Z {0} è sotto la superficie ({1})",
+                "早送り（G0）が材料に入ります：Z {0} は表面（{1}）より下です",
+                "快速移动（G0）进入材料：Z {0} 低于表面（{1}）",
+                "um movimento rápido (G0) entra no material: Z {0} está abaixo da superfície ({1})",
+            ],
+            &[z, surface],
+        ),
+        Fact::SpindleOff => say(
+            [
+                "corta con el husillo parado",
+                "es wird bei stehender Spindel geschnitten",
+                "coupe avec la broche arrêtée",
+                "taglia con il mandrino fermo",
+                "主軸が停止したまま切削します",
+                "主轴停止时进行切削",
+                "corta com a árvore parada",
+            ],
+            &[],
+        ),
+        Fact::NoFeed => say(
+            [
+                "un movimiento de corte no tiene avance en el programa (se usa el avance por defecto)",
+                "eine Schnittbewegung hat keinen Vorschub im Programm (der Standardvorschub wird verwendet)",
+                "un mouvement de coupe n'a pas d'avance dans le programme (l'avance par défaut est utilisée)",
+                "un movimento di taglio non ha avanzamento nel programma (si usa quello predefinito)",
+                "切削移動にプログラム上の送り速度がありません（既定の送り速度を使います）",
+                "切削移动在程序中没有进给速度（使用默认进给）",
+                "um movimento de corte não tem avanço no programa (usa-se o avanço por omissão)",
+            ],
+            &[],
+        ),
+        Fact::FeedAbove { feed, max } => say(
+            [
+                "el avance de {0} mm/min supera el límite de {1}",
+                "der Vorschub von {0} mm/min liegt über der Grenze von {1}",
+                "l'avance de {0} mm/min dépasse la limite de {1}",
+                "l'avanzamento di {0} mm/min supera il limite di {1}",
+                "送り速度 {0} mm/min は上限 {1} を超えています",
+                "进给速度 {0} mm/min 超过上限 {1}",
+                "o avanço de {0} mm/min está acima do limite de {1}",
+            ],
+            &[feed, max],
+        ),
+        Fact::PlungeAbove { down, feed, max } => say(
+            [
+                "la penetración de {0} mm baja a {1} mm/min, por encima del límite de penetración de {2}",
+                "das Eintauchen um {0} mm erfolgt mit {1} mm/min, über der Eintauchgrenze von {2}",
+                "la plongée de {0} mm descend à {1} mm/min, au-dessus de la limite de plongée de {2}",
+                "l'affondamento di {0} mm scende a {1} mm/min, oltre il limite di affondamento di {2}",
+                "{0} mm の突き込みが {1} mm/min で下がり、突き込み上限 {2} を超えています",
+                "{0} mm 的下刀以 {1} mm/min 下降，超过下刀上限 {2}",
+                "a penetração de {0} mm desce a {1} mm/min, acima do limite de penetração de {2}",
+            ],
+            &[down, feed, max],
+        ),
+        Fact::BelowMinZ { z, min } => say(
+            [
+                "Z {0} está por debajo de la Z mínima de la máquina ({1})",
+                "Z {0} liegt unter dem kleinsten Z der Maschine ({1})",
+                "Z {0} est sous le Z le plus bas de la machine ({1})",
+                "Z {0} è sotto la Z minima della macchina ({1})",
+                "Z {0} は機械の最低 Z（{1}）より下です",
+                "Z {0} 低于机器的最低 Z（{1}）",
+                "Z {0} está abaixo do Z mínimo da máquina ({1})",
+            ],
+            &[z, min],
+        ),
+        Fact::OutsideTable { x, y, width, depth } => say(
+            [
+                "({0}, {1}) está fuera de la mesa de {2} x {3} mm",
+                "({0}, {1}) liegt außerhalb des Tisches von {2} x {3} mm",
+                "({0}, {1}) est hors de la table de {2} x {3} mm",
+                "({0}, {1}) è fuori dal piano di {2} x {3} mm",
+                "({0}, {1}) は {2} x {3} mm のテーブルの外です",
+                "({0}, {1}) 超出 {2} x {3} mm 的工作台",
+                "({0}, {1}) está fora da mesa de {2} x {3} mm",
+            ],
+            &[x, y, width, depth],
+        ),
+        Fact::OverClamp { number, x, y, height } => say(
+            [
+                "el cabezal pasa sobre la sujeción {0} en ({1}, {2}) con Z por debajo de su altura {3}",
+                "der Kopf fährt über die Spannpratze {0} bei ({1}, {2}) mit Z unter ihrer Höhe {3}",
+                "la tête passe au-dessus de la bride {0} en ({1}, {2}) avec Z sous sa hauteur {3}",
+                "la testa passa sopra il morsetto {0} in ({1}, {2}) con Z sotto la sua altezza {3}",
+                "ヘッドがクランプ {0} の上を ({1}, {2}) で通過し、Z がその高さ {3} より下です",
+                "刀头在 ({1}, {2}) 经过夹具 {0} 上方，Z 低于其高度 {3}",
+                "a cabeça passa sobre o grampo {0} em ({1}, {2}) com Z abaixo da sua altura {3}",
+            ],
+            &[number, x, y, height],
+        ),
+        Fact::EndsLow { z, end } => say(
+            [
+                "el programa termina con la herramienta en Z {0}, por debajo de la altura final de {1}",
+                "das Programm endet mit dem Werkzeug bei Z {0}, unter der Endhöhe von {1}",
+                "le programme se termine avec l'outil à Z {0}, sous la hauteur de fin de {1}",
+                "il programma termina con l'utensile a Z {0}, sotto l'altezza finale di {1}",
+                "プログラムは工具が Z {0} の位置で終了し、終了高さ {1} より下です",
+                "程序结束时刀具位于 Z {0}，低于结束高度 {1}",
+                "o programa termina com a ferramenta em Z {0}, abaixo da altura final de {1}",
+            ],
+            &[z, end],
+        ),
+        Fact::NoEnd => say(
+            [
+                "el programa no termina con M2 o M30",
+                "das Programm endet nicht mit M2 oder M30",
+                "le programme ne se termine pas par M2 ou M30",
+                "il programma non termina con M2 o M30",
+                "プログラムが M2 または M30 で終わっていません",
+                "程序没有以 M2 或 M30 结束",
+                "o programa não termina com M2 ou M30",
+            ],
+            &[],
+        ),
+        Fact::LaserSpot { pause: false } => say(
+            [
+                "el programa espera (G4) con el láser encendido a potencia constante (M3): quema un punto",
+                "das Programm wartet (G4) bei eingeschaltetem Laser mit konstanter Leistung (M3): es brennt einen Punkt",
+                "le programme attend (G4) avec le laser allumé à puissance constante (M3) : il brûle un point",
+                "il programma attende (G4) con il laser acceso a potenza costante (M3): brucia un punto",
+                "レーザーが一定出力（M3）で点灯したまま待機（G4）します：1 点が焼けます",
+                "程序在激光以恒定功率（M3）开启时等待（G4）：会烧出一个点",
+                "o programa espera (G4) com o laser ligado a potência constante (M3): queima um ponto",
+            ],
+            &[],
+        ),
+        Fact::LaserSpot { pause: true } => say(
+            [
+                "el programa hace una pausa (M0 o M1) con el láser encendido a potencia constante (M3): quema un punto",
+                "das Programm pausiert (M0 oder M1) bei eingeschaltetem Laser mit konstanter Leistung (M3): es brennt einen Punkt",
+                "le programme fait une pause (M0 ou M1) avec le laser allumé à puissance constante (M3) : il brûle un point",
+                "il programma va in pausa (M0 o M1) con il laser acceso a potenza costante (M3): brucia un punto",
+                "レーザーが一定出力（M3）で点灯したまま一時停止（M0 または M1）します：1 点が焼けます",
+                "程序在激光以恒定功率（M3）开启时暂停（M0 或 M1）：会烧出一个点",
+                "o programa faz uma pausa (M0 ou M1) com o laser ligado a potência constante (M3): queima um ponto",
+            ],
+            &[],
+        ),
+        Fact::LeftOn { laser: true } => say(
+            [
+                "el programa termina con el láser encendido: sin M5, M2 ni M30",
+                "das Programm endet bei eingeschaltetem Laser: kein M5, M2 oder M30",
+                "le programme se termine avec le laser allumé : ni M5, ni M2, ni M30",
+                "il programma termina con il laser acceso: nessun M5, M2 o M30",
+                "レーザーが点灯したままプログラムが終了します：M5、M2、M30 がありません",
+                "程序结束时激光仍开启：没有 M5、M2 或 M30",
+                "o programa termina com o laser ligado: sem M5, M2 nem M30",
+            ],
+            &[],
+        ),
+        Fact::LeftOn { laser: false } => say(
+            [
+                "el programa termina con el husillo en marcha: sin M5, M2 ni M30",
+                "das Programm endet bei laufender Spindel: kein M5, M2 oder M30",
+                "le programme se termine avec la broche en marche : ni M5, ni M2, ni M30",
+                "il programma termina con il mandrino in moto: nessun M5, M2 o M30",
+                "主軸が回ったままプログラムが終了します：M5、M2、M30 がありません",
+                "程序结束时主轴仍在运转：没有 M5、M2 或 M30",
+                "o programa termina com a árvore em rotação: sem M5, M2 nem M30",
+            ],
+            &[],
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::checks::{
+        add_dialect_hint, add_left_on, check, parse_program, Clamp, Level, Limits,
+    };
+    use eh3d_parser_gcode::{Dialect, InputLimits};
+
+    fn findings_of(text: &str, limits: &Limits, laser: bool) -> Vec<Finding> {
+        let (program, _) = parse_program(
+            text.as_bytes(),
+            Some(Dialect::Grbl),
+            &InputLimits::default(),
+        )
+        .unwrap();
+        let trace = eh3d_parser_gcode::interpret(&program);
+        let mut out = check(&trace, limits);
+        add_dialect_hint(&mut out, &program);
+        add_left_on(&mut out, &program, laser);
+        out
+    }
+
+    #[test]
+    fn a_finding_is_told_in_each_of_the_eight_languages() {
+        let limits = Limits {
+            table: Some((10.0, 10.0)),
+            min_z: Some(-2.0),
+            max_feed_mm_min: Some(100.0),
+            max_plunge_mm_min: Some(50.0),
+            end_z: Some(5.0),
+            require_end: true,
+            clamps: vec![Clamp {
+                x0: 4.0,
+                y0: -1.0,
+                x1: 5.0,
+                y1: 1.0,
+                height_mm: 8.0,
+            }],
+            ..Limits::default()
+        };
+        // every check at least once: a rapid into the board, cuts with the spindle off and no feed, fast feeds, a plunge, too deep, off the table, over a clamp, a low end
+        let spindle = "G21 G90\nG0 Z-0.5\nG1 X1\nG1 X2 F500\nG1 Z-3 F200\nG0 Z2\nG0 X20\nM3 S100\nG1 Z1 F50\nM104 S200\n";
+        let laser = "G21 G90\nM3 S100\nG4 P1\nM0\nG1 X1 F50\n";
+        let mut all = findings_of(spindle, &limits, false);
+        all.extend(findings_of(laser, &Limits::default(), true));
+        assert!(all.len() >= 12, "{all:#?}");
+        assert!(all.iter().any(|f| f.level == Level::Alert));
+        for f in &all {
+            assert!(f.fact.is_some(), "no fact for {}", f.message);
+            assert_eq!(finding_words(f, Lang::En), f.message);
+            for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
+                let words = finding_words(f, lang);
+                assert!(
+                    words != f.message && !words.contains('{'),
+                    "{lang:?}: {words} for {}",
+                    f.message
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_finding_with_no_fact_keeps_its_message() {
+        let f = Finding {
+            line: 1,
+            level: Level::Warning,
+            message: "as it is".into(),
+            fact: None,
+        };
+        assert_eq!(finding_words(&f, Lang::Ja), "as it is");
+    }
+
+    #[test]
+    fn the_numbers_of_the_english_message_are_in_every_translation() {
+        let limits = Limits {
+            max_feed_mm_min: Some(100.0),
+            ..Limits::default()
+        };
+        let all = findings_of("G21 G90\nM3 S1\nG1 X1 F500\nM2\n", &limits, false);
+        let feed = all
+            .iter()
+            .find(|f| matches!(f.fact, Some(Fact::FeedAbove { .. })))
+            .unwrap();
+        for lang in Lang::ALL {
+            let words = finding_words(feed, lang);
+            assert!(words.contains("500") && words.contains("100"), "{words}");
+        }
+    }
+}
