@@ -414,3 +414,28 @@ fn constant_laser_power_in_a_wait_or_a_pause_is_an_alert() {
         assert_eq!(code, Some(0), "{line}: {out}");
     }
 }
+
+#[test]
+fn a_program_with_no_move_is_inconclusive_and_not_a_pass() {
+    let (dir, f) = program("nomove", "G21 G90\nM3 S1000\nM5\nM2\n");
+    let (code, out, err) = run(&["check", &f]);
+    assert_eq!(code, Some(2), "{out}{err}");
+    assert!(
+        out.contains("inconclusive: the program has no move") && !out.contains("no findings"),
+        "{out}"
+    );
+    let (code, out, _) = run(&["check", &f, "--json"]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("the program has no move"), "{out}");
+    assert_eq!(run(&["check", &f, "--strict"]).0, Some(1));
+    // the setting of the file gives the exit code 0 back; the output still says it
+    let cfg = format!("{f}.cfg");
+    fs::write(&cfg, "inconclusive_exit_zero = yes\n").unwrap();
+    let (code, out, err) = run(&["check", &f, "--config", &cfg]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("the program has no move"), "{out}");
+    fs::write(&cfg, "inconclusive_exit_zero = perhaps\n").unwrap();
+    let (code, _, err) = run(&["check", &f, "--config", &cfg]);
+    assert_eq!(code, Some(64), "{err}");
+    let _ = fs::remove_dir_all(&dir);
+}

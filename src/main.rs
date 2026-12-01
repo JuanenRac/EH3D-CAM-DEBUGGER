@@ -3,8 +3,9 @@
 #![forbid(unsafe_code)]
 
 use eh3d_cam_debugger::checks::{
-    add_dialect_hint, add_left_on, check, check_json, has_alerts, parse_program, strict, summary,
-    Clamp, Level, Limits,
+    add_dialect_hint, add_left_on, add_nothing_checked, check, check_json, has_alerts,
+    inconclusive_exit_zero, only_nothing_checked, parse_program, strict, summary, Clamp, Finding,
+    Level, Limits,
 };
 use eh3d_cam_debugger::lang::{Lang, Msg};
 use eh3d_cam_debugger::server;
@@ -19,7 +20,7 @@ use std::process::ExitCode;
 
 const HELP: &str = "eh3d-camdebug: checks a G-code program before it reaches a machine
 
-  eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings, 64 for a wrong option
+  eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings (a program with no move is one: nothing was checked), 64 for a wrong option
   eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
   eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the file) and what the server answers
   eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui): with no arguments, with a program or with gui it opens; the commands above never open it
@@ -32,7 +33,7 @@ Options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300, used wh
          --strict (every warning is an alert too: exit code 1 for a cut with the spindle off, for one)
          --json (check prints one JSON object, with the findings, instead of the text; the exit code is the same)
          --ignore CODE[,CODE] (leave out the notices of the reader with those codes, for example line-too-long)  --max-bytes N (the largest file, 268435456 by default)
-         --config FILE (the keys of the link to the EH3D server; the other lines of the file are left alone)  --to-server (keep the JSON report of check, or the text of steps, on the EH3D server as an artifact; needs --config with server_address and server_token and is refused before any work when they are missing)
+         --config FILE (the keys of the link to the EH3D server, and inconclusive_exit_zero = yes, which ends with 0 a check whose only finding is that the program has no move; the other lines of the file are left alone)  --to-server (keep the JSON report of check, or the text of steps, on the EH3D server as an artifact; needs --config with server_address and server_token and is refused before any work when they are missing)
 The time is an upper bound: every move is counted from rest to rest.";
 
 fn nums(text: &str, n: usize, what: &str) -> Result<Vec<f64>, String> {
@@ -320,6 +321,26 @@ fn file_name_of(path: &str) -> String {
         .to_string()
 }
 
+/// The exit code of a check by its findings: 1 an alert, 2 only warnings, 0 nothing to say, or nothing but that there was nothing to check when the settings file asks for it.
+fn exit_code(findings: &[Finding], exit_zero: bool) -> u8 {
+    if findings.is_empty() || (exit_zero && only_nothing_checked(findings)) {
+        0
+    } else if has_alerts(findings) {
+        1
+    } else {
+        2
+    }
+}
+
+/// `inconclusive_exit_zero` of the file of `--config`; off without a file.
+fn exit_zero_from(config: Option<&str>) -> Result<bool, String> {
+    let Some(path) = config else {
+        return Ok(false);
+    };
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    inconclusive_exit_zero(&text).map_err(|e| format!("{path}: {e}"))
+}
+
 /// The exit code of a run: 0 nothing to say, 1 an alert, 2 only warnings (64 and 1 for the runs that failed are in `main`).
 fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     if args.is_empty() || matches!(args[0].as_str(), "help" | "--help" | "-h") {
@@ -368,6 +389,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
         link_from(config.as_deref()).map_err(Fail::Usage)?;
         None
     };
+    let exit_zero = exit_zero_from(config.as_deref()).map_err(Fail::Usage)?;
     let bytes = read_file_limited(std::path::Path::new(&file), &InputLimits { max_bytes })
         .map_err(|e| match e {
             ReadError::TooLarge(InputError::TooLarge { size, limit }) => {
@@ -395,6 +417,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             let mut findings = check(&trace, &limits);
             add_left_on(&mut findings, &program, laser);
             add_dialect_hint(&mut findings, &program);
+            add_nothing_checked(&mut findings, &trace);
             if strict_mode {
                 strict(&mut findings);
             }
@@ -414,13 +437,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             if let Some(link) = &link {
                 keep_report(link, &file, &dialect_name, &report, &findings)?;
             }
-            Ok(if has_alerts(&findings) {
-                1
-            } else if findings.is_empty() {
-                0
-            } else {
-                2
-            })
+            Ok(exit_code(&findings, exit_zero))
         }
         "steps" if json => Err(Fail::Usage("--json is an option of check".into())),
         "check" => {
@@ -466,6 +483,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             let mut findings = check(&trace, &limits);
             add_left_on(&mut findings, &program, laser);
             add_dialect_hint(&mut findings, &program);
+            add_nothing_checked(&mut findings, &trace);
             if strict_mode {
                 strict(&mut findings);
             }
@@ -495,13 +513,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                 );
                 keep_report(link, &file, &dialect_name, &report, &findings)?;
             }
-            Ok(if has_alerts(&findings) {
-                1
-            } else if findings.is_empty() {
-                0
-            } else {
-                2
-            })
+            Ok(exit_code(&findings, exit_zero))
         }
         "steps" => {
             let mut listing = String::new();

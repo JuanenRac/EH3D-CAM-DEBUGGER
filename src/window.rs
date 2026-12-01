@@ -3,7 +3,7 @@
 //! everything that can be decided is decided here, in code that is tested.
 
 use crate::checks::{
-    add_dialect_hint, add_left_on, check, has_alerts, parse_program, point_at,
+    add_dialect_hint, add_left_on, add_nothing_checked, check, has_alerts, parse_program, point_at,
     strict as make_strict, Clamp, Finding, Level, Limits,
 };
 use crate::lang::{fill, Lang, Msg};
@@ -554,6 +554,7 @@ impl Window {
         let mut findings = check(&trace, &limits);
         add_left_on(&mut findings, &parsed, self.laser);
         add_dialect_hint(&mut findings, &parsed);
+        add_nothing_checked(&mut findings, &trace);
         if self.strict {
             make_strict(&mut findings);
         }
