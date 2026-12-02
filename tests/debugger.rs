@@ -741,6 +741,31 @@ fn the_steps_command_lists_every_move_and_the_dialect_changes_what_is_understood
 }
 
 #[test]
+fn limits_that_can_only_be_a_mistake_are_refused_naming_the_option() {
+    let f = program_file("nonsense.nc", "G21 G90\nG1 X1 F100\n");
+    let p = f.to_str().unwrap();
+    for (args, word) in [
+        (vec!["check", p, "--max-bytes", "-5"], "--max-bytes"),
+        (vec!["check", p, "--max-bytes", "2.5"], "--max-bytes"),
+        (vec!["check", p, "--max-feed", "0"], "--max-feed"),
+        (vec!["check", p, "--max-feed", "-100"], "--max-feed"),
+        (vec!["check", p, "--table", "0,100"], "--table"),
+        (vec!["check", p, "--table", "100,-5"], "--table"),
+        (vec!["check", p, "--table", "NaN,5"], "--table"),
+        (vec!["check", p, "--max-feed", "inf"], "--max-feed"),
+    ] {
+        let (c, _, e) = camdebug(&args);
+        assert_eq!(c, Some(64), "{args:?}");
+        assert!(e.contains(word), "{args:?}: {e}");
+    }
+    // the edges that are fine
+    for args in [["--max-feed", "1"], ["--table", "100,100"]] {
+        let c = camdebug(&["check", p, args[0], args[1]]).0;
+        assert!(matches!(c, Some(0..=2)), "{args:?}: {c:?}");
+    }
+}
+
+#[test]
 fn a_huge_or_negative_size_limit_is_an_error_or_accepted_but_never_a_crash() {
     let f = program_file("limit.nc", "G21 G90\nG1 X1 F100\n");
     let p = f.to_str().unwrap();
