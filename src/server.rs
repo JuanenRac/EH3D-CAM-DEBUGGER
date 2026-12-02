@@ -38,7 +38,8 @@ pub fn settings_from_text(text: &str) -> Result<Settings, String> {
 /// The settings of the link in a settings file.
 pub fn settings_from_file(path: &str) -> Result<Settings, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-    settings_from_text(&text).map_err(|e| format!("{path}: {e}"))
+    // an editor may save the file with a byte order mark; it is not part of the first key
+    settings_from_text(text.trim_start_matches('\u{feff}')).map_err(|e| format!("{path}: {e}"))
 }
 
 /// The language of the person for the refusals of the server, from the environment (`LC_ALL`, `LC_MESSAGES`, `LANG`); English when it is none of the eight.
@@ -327,6 +328,22 @@ mod tests {
             (15, 2, false)
         );
         assert!(!d.is_configured());
+    }
+
+    #[test]
+    fn a_settings_file_saved_with_a_byte_order_mark_still_has_its_first_key() {
+        let dir = std::env::temp_dir().join(format!("eh3d_camdebug_bom_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("bom.cfg");
+        std::fs::write(
+            &file,
+            "\u{feff}server_address = 127.0.0.1:1\nserver_retries = 1\n",
+        )
+        .unwrap();
+        let s = settings_from_file(file.to_str().unwrap()).unwrap();
+        assert!(s.is_configured());
+        assert_eq!(s.server_retries, 1);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

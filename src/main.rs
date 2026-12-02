@@ -121,7 +121,13 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
             "--feed" => m.default_feed_mm_min = nums(&value()?, 1, "--feed")?[0],
             "--surface" => l.surface_z = nums(&value()?, 1, "--surface")?[0],
             "--min-z" => l.min_z = Some(nums(&value()?, 1, "--min-z")?[0]),
-            "--max-feed" => l.max_feed_mm_min = Some(nums(&value()?, 1, "--max-feed")?[0]),
+            "--max-feed" => {
+                let v = nums(&value()?, 1, "--max-feed")?[0];
+                if v <= 0.0 {
+                    return Err("--max-feed must be more than 0".into());
+                }
+                l.max_feed_mm_min = Some(v);
+            }
             "--max-plunge" => {
                 let v = nums(&value()?, 1, "--max-plunge")?[0];
                 if v <= 0.0 {
@@ -131,10 +137,19 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
             }
             "--end-z" => l.end_z = Some(nums(&value()?, 1, "--end-z")?[0]),
             "--ignore" => l.ignore_codes.extend(ignored_codes(&value()?)?),
-            "--max-bytes" => max_bytes = nums(&value()?, 1, "--max-bytes")?[0] as usize,
+            "--max-bytes" => {
+                let v = nums(&value()?, 1, "--max-bytes")?[0];
+                if v < 0.0 || v.fract() != 0.0 {
+                    return Err("--max-bytes must be a whole number of bytes, 0 or more".into());
+                }
+                max_bytes = v as usize;
+            }
             "--config" => config = Some(value()?),
             "--table" => {
                 let v = nums(&value()?, 2, "--table")?;
+                if v[0] <= 0.0 || v[1] <= 0.0 {
+                    return Err("--table needs a width and a depth of more than 0".into());
+                }
                 l.table = Some((v[0], v[1]));
             }
             "--clamp" => {
