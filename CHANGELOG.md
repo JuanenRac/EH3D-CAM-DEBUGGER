@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.2] - Files with a byte order mark and absurd options are handled safely
+
 - **A program with no move is not a pass (fix, changes exit codes):** an empty program, or one with nothing but spindle and tool words, said `no findings` and ended with 0 although there was nothing to check. It now has a warning that says the check is inconclusive and ends with 2 (1 with `--strict`), in the text, in `--json` and in the window. New setting `inconclusive_exit_zero` (no) of the file of `--config` gives the exit code 0 back.
 - **1 more test** of the Rust code, for the above.
 - **Limits that can only be a mistake are refused (fix, changes exit codes):** `--max-bytes` with a negative or fractional number was cut to a whole number in silence, and `--max-feed` or a `--table` of 0 or less flagged every move. They now end with 64 and name the option.

@@ -4,7 +4,7 @@ version = 3
 
 [[package]]
 name = "eh3d-cam-debugger"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eh3d-parser-common",
  "eh3d-parser-gcode",
