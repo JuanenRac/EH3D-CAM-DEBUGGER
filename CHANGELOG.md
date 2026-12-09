@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The validation of the repository refuses the address of a real machine of the workshop:** `tools/ci_validate.py` (the shared copy) fails when a tracked file holds it and asks for an address of the documentation range (192.0.2.0/24).
+
 ## [0.1.2] - Files with a byte order mark and absurd options are handled safely
 
 - **A program with no move is not a pass (fix, changes exit codes):** an empty program, or one with nothing but spindle and tool words, said `no findings` and ended with 0 although there was nothing to check. It now has a warning that says the check is inconclusive and ends with 2 (1 with `--strict`), in the text, in `--json` and in the window. New setting `inconclusive_exit_zero` (no) of the file of `--config` gives the exit code 0 back.
