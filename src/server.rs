@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - src/server.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The server mode: the result of this program can be kept on the EH3D server as an artifact, so the other programs of the suite (and the people with a login)
 //! find it there. The link itself is the one client of the suite (`eh3d-serverclient` of EH3D-COMMON): the same seven keys with the same ranges, retries with
 //! growing pauses (a `POST` is never sent twice), the state of the link and the refusals of the server by their code in the language of the person.

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - tests/behaviour.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Tests of the behaviour of the debugger at the exact edge of each rule: the findings of the checks on traces built by hand, the arcs, the times, the zoom of the
 //! drawing, the words that the server link produces and the arguments of the window. Every number is chosen so that the expected result is worked out by hand.
 

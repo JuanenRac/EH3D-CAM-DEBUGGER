@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - src/viewport.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! Zoom and pan of the drawing in the window, in plain numbers: no screen is needed to test it. The board is in millimetres with the y axis up; the screen has the y axis down.
 
 /// The smallest and the largest zoom, in pixels for each millimetre.

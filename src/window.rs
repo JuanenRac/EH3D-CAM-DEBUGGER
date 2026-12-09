@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - src/window.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The state of the window without a screen: the program that is open, the settings of the machine and of the checks, the trace, the time and the findings that come out of them (with
 //! the same functions as the command line), the pieces to draw, the step that is shown and the status line. The window (`gui`) only draws this and passes on what the person does, so
 //! everything that can be decided is decided here, in code that is tested.

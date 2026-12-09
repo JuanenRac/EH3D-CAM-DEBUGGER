@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - tests/reading.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The file is read as bytes: a size limit, text that is not UTF-8, and the notices of the reader chosen by their code.
 
 use eh3d_cam_debugger::checks::{add_dialect_hint, check, parse_program, Level, Limits};

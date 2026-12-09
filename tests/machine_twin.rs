@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - tests/machine_twin.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! A twin of the machine that runs a program the way a controller would, with no help from the reader of the suite, and the debugger held against it: what the twin
 //! hits (a rapid move into the material, a point off the table, a Z below the lowest, a cut with the spindle off) is what the debugger reports, and the time the
 //! debugger gives is the time the twin takes to move. The programs come from a seeded generator, so every run is the same. Nothing here has run on a real machine.

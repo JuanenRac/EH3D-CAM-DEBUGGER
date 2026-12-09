@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - tests/window_cli.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The program is a command line first: without the `gui` feature it never opens a window, and the `gui` word explains why. (With the feature, no arguments open the window, so these
 //! tests are for the build the CI makes.)
 #![cfg(not(feature = "gui"))]

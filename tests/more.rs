@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - tests/more.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! More tests: the times of the moves and how they are written, the machine that is refused, the length of arcs, and the findings that become alerts.
 
 use eh3d_cam_debugger::checks::{check, has_alerts, strict, Finding, Level, Limits};

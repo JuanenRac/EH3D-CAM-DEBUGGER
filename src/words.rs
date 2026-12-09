@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - src/words.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The findings told in the language of the window. The command line and the report keep the English message of each finding, which other programs read; the window says the same
 //! fact, with the same numbers, in the language of the person.
 

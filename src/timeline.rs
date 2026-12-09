@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - src/timeline.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! How long a program takes. Every segment is worked out as a move from rest to rest with a constant acceleration (a trapezoid of speed): it is an upper bound,
 //! because a real controller joins the segments without stopping, so the true time is a little shorter. The waits of `G4` are not moves and are added apart (`dwell_s`).
 

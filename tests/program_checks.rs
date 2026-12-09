@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - tests/program_checks.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 //! The checks of the plunge feed and of how a program ends, the summary of a program and `check --json`.
 
 use eh3d_cam_debugger::checks::{check, check_json, json_string, summary, Finding, Level, Limits};

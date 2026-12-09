@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-CAM-DEBUGGER - tests/debugger.rs
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 use eh3d_cam_debugger::checks::{check, has_alerts, Clamp, Level, Limits};
 use eh3d_cam_debugger::timeline::{format_time, length, move_time, timeline, Machine};
 use eh3d_parser_gcode::{interpret, parse, Dialect, Trace};
