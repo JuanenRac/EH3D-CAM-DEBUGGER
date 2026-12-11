@@ -14,6 +14,7 @@ pub mod checks;
 #[cfg(feature = "gui")]
 pub mod gui;
 pub mod lang;
+pub mod removal;
 pub mod server;
 pub mod shot;
 pub mod timeline;
