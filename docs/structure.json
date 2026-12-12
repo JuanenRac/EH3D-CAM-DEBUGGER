@@ -67,6 +67,19 @@
           }
         },
         {
+          "name": "removal.rs",
+          "desc": {
+            "en": "the removal of material as a heightfield, compared with a part",
+            "es": "la retirada de material como mapa de alturas, comparada con una pieza",
+            "de": "der Materialabtrag als Höhenfeld, mit einem Teil verglichen",
+            "fr": "l'enlèvement de matière en champ de hauteurs, comparé à une pièce",
+            "it": "la rimozione di materiale come campo di altezze, confrontata con un pezzo",
+            "ja": "高さマップとしての材料除去、部品との比較",
+            "zh": "以高度场计算的材料去除，并与零件比较",
+            "pt": "a remoção de material como campo de alturas, comparada com uma peça"
+          }
+        },
+        {
           "name": "timeline.rs",
           "desc": {
             "en": "a part of the logic",
