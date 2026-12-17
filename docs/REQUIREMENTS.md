@@ -2,7 +2,7 @@
 
 This register is the single source of the state of each capability: `STATUS.md` and the README files cite it and never state a state that it does not. A state is one of `planned`, `prototype`, `implemented` and `validated`. `validated` means that a person has run the capability on a real machine and the evidence of the manifest says `bench` or `field`; nothing here is validated, because nothing of this program has been compared with a real machine.
 
-The register has 35 requirements: 26 implemented, 5 prototype, 4 planned and 0 validated. By progress: 26 done, 5 partial, 0 pending and 4 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
+The register has 36 requirements: 26 implemented, 7 prototype, 3 planned and 0 validated. By progress: 26 done, 7 partial, 0 pending and 3 blocked. High coverage is not proof of correctness, so each row says how it is checked: the test that names it, and what it shows.
 
 ## How to read the register
 
@@ -66,9 +66,9 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 
 | ID | Requirement | State | Progress | Evidence | Test | Limits |
 |---|---|---|---|---|---|---|
-| CDBG-028 | The removal of material is simulated in 3D and the result is compared with the part. | planned | blocked | none | `planned:removal::the_stock_left_matches_the_part` | Needs the 3D view of the window of the suite. |
+| CDBG-028 | The removal of material is simulated in 3D and the result is compared with the part. | planned | blocked | none | `planned:removal::the_stock_left_matches_the_part` | Needs the 3D view of the window of the suite; the numbers are in the command `removal` (CDBG-036). |
 | CDBG-029 | The findings are told in the language of the window. | implemented | done | host-test | `src/words::a_finding_is_told_in_each_of_the_eight_languages` | The command line and the report stay in English; the notices of the reader show the headline of their code. The translations were not checked by native speakers. |
-| CDBG-030 | The clamps are taken from the project of the job. | planned | blocked | none | `planned:project_clamps::the_clamps_of_the_project_are_the_clamps_checked` | Needs the project format of the suite to say where the clamps are. |
+| CDBG-030 | The clamps are taken from the project of the job. | prototype | partial | host-test | `removal_job::the_clamps_of_the_project_join_the_check_and_the_commands_keep_them` | The clamps are kept in the branch of this program (`camdebug/clamps.txt`), checked when they are kept and when they are read back, and join the ones of `--clamp`; the job of the suite does not say where its own clamps are, so nothing is read from it. |
 | CDBG-031 | A program is run on a real machine and the time and the findings are compared with what happened. | planned | blocked | none | `planned:real_machine::the_time_and_the_findings_match_a_real_run` | Needs a machine. |
 | CDBG-032 | The window is looked at on a screen and matches the picture the program takes of itself. | planned | blocked | none | `planned:window_screen::the_window_matches_the_reference_picture` | Needs a person at a screen. |
 
@@ -79,3 +79,4 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | CDBG-033 | A program for a Marlin printer read as GRBL names the dialect to choose, without changing the levels or the exit code. | implemented | done | host-test | `reading::a_program_for_a_printer_read_as_grbl_says_which_dialect_to_choose` | Recognised by an `E` word or the codes M104, M109, M140 and M190; it applies when the program is read as GRBL. |
 | CDBG-034 | With no dialect chosen, a program that is surely for a 3D printer is read as Marlin and that is said in the output and in the window; a chosen dialect always rules. | implemented | done | host-test | `reading::only_a_program_that_is_surely_for_a_printer_is_read_as_marlin_by_itself` | A temperature code with its value, a move with an `E` word and no M3, M4 or M6; not tried with real printer files. |
 | CDBG-035 | The removal of material is worked out as a heightfield and compared with a part on the same grid: what is left to cut and what was cut too deep. | prototype | partial | host-test | `src/removal::the_comparison_with_the_part_tells_what_is_left_and_what_was_cut_too_deep` | A model of two dimensions and a half, with no window and no command that uses it; it has not been compared with a real cut. |
+| CDBG-036 | The command `removal` carves the stock with the program and, with a flat part, tells what is left to cut and what was cut too deep, with the exit code of the comparison. | prototype | partial | host-test | `removal_job::a_cut_below_a_part_is_overcut_and_what_is_above_it_is_left` | A part of any shape and the window are not here; a model of two dimensions and a half, not compared with a real cut. |

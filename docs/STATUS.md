@@ -6,12 +6,12 @@ EH3D-CAM-DEBUGGER is a working program on a computer: a library (`eh3d_cam_debug
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 35 requirements: 26 implemented, 5 prototype, 4 planned and 0 validated. By progress: 26 done, 5 partial, 0 pending and 4 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 36 requirements: 26 implemented, 7 prototype, 3 planned and 0 validated. By progress: 26 done, 7 partial, 0 pending and 3 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 
-* Whether the removal of material is simulated here or in the window of the suite that shows the part in 3D.
-* Whether the clamps should come from the project of the job instead of being described by hand.
+* Whether the removal of material of a part of any shape is simulated here or in the window of the suite that shows the part in 3D (the command `removal` compares with a flat part).
+* Where the job of the suite should say its clamps, so that they need not be kept in the branch of this program.
 * Which controller dialects beyond the ones the reader knows should be told how they wait and how they time a move.
 
 ## What it needs from other repositories

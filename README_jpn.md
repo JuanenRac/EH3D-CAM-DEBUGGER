@@ -17,7 +17,7 @@
 
 ---
 
-**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-camdebug`）で、コンピューター上で実行される 262 件のテストがあります：G コード プログラムの時間を計算し、材料への早送り、テーブル外の移動、主軸停止での切削、クランプ上を通るヘッドを見つけます。ウィンドウ（`--features gui` でビルド）はG コード プログラムを開き、経路を 2D で描き、行の表とともに移動を 1 つずつ順に確認でき、アラートと警告を表示するが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
+**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-camdebug`）で、コンピューター上で実行される 272 件のテストがあります：G コード プログラムの時間を計算し、材料への早送り、テーブル外の移動、主軸停止での切削、クランプ上を通るヘッドを見つけます。ウィンドウ（`--features gui` でビルド）はG コード プログラムを開き、経路を 2D で描き、行の表とともに移動を 1 つずつ順に確認でき、アラートと警告を表示するが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | バージョン | `0.1.3` |
 | 成熟度 | 機能する |
-| テスト | 262 |
+| テスト | 272 |
 | 技術スタック | Rust |
 | 実機での動作 | 未試験：ここにあるものは機械で動かしたことがありません |
 
@@ -46,7 +46,7 @@
 |---|---|---|
 | コア | 🟡 | G コード プログラムの時間を計算し、材料への早送り、テーブル外の移動、主軸停止での切削、クランプ上を通るヘッドを見つけます。コンピューター上で通常入力と破損入力でテスト済み。実際のファイルの集まりでは未確認。 |
 | コマンドライン | 🟡 | `eh3d-camdebug` はライブラリと同じ関数を実行して結果を表示します。エラーはメッセージと 0 以外の終了コードで返ります。 |
-| テスト | 🟡 | 262 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力を含みます。固定シードによるプログラムを実行してデバッガーと突き合わせるマシンのシミュレーション（障害の注入と復旧を含む）も含まれます。 |
+| テスト | 🟡 | 272 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力を含みます。固定シードによるプログラムを実行してデバッガーと突き合わせるマシンのシミュレーション（障害の注入と復旧を含む）も含まれます。 |
 | セキュリティ | 🟡 | 安全な Rust のみ（`forbid(unsafe_code)`）。受け取ったファイルでパニックせず、不正な値は理由付きのエラーになります。独立したレビューはありません。 |
 | ウィンドウ | 🟠 | 作成済み（egui、`--features gui`）：プログラムを開くかドロップ、経路の 2D 表示、移動の 1 つずつの確認と再生、移動の表、アラートと警告、機械の設定と範囲。ロジックはテスト済みですが、まだビルドも画面での確認もしていません。 |
 | 実機 | 🔴 | 未試験：ここにあるものは機械で実行したことがありません。 |
@@ -55,7 +55,7 @@
 ## 🎯 概要
 
 * **時間**（`src/timeline.rs`）：各移動は、機械の加速度と早送り速度による停止から停止までの速度台形として計算します。円弧は弧に沿って測り、送りのない切削は既定値を使い、合計は切削と早送りに分けます。実際のコントローラーは移動間で止まらないため、上限値です。 `G4` の待機（`P` は秒、Marlin ではミリ秒で `S` が秒）は移動ではないため、別に加算されます。
-* **材料除去**（`src/removal.rs`）：素材は、それぞれ残った材料の高さを持つセルの格子で、プログラムの各切削移動が、カッターの平ら・球状・V 形の形で格子を削ります（2.5 次元のモデルで、アンダーカットもシャンクもありません）。結果は同じ格子上の部品と比較され、まだ切るべき量と切りすぎた量が分かります。格子、経路の点、作業量には上限があり、それ以上を要するプログラムは拒否されます。ウィンドウもコマンドもまだなく、実際の切削とは比較されていません。
+* **材料除去**（`src/removal.rs`）：素材は、それぞれ残った材料の高さを持つセルの格子で、プログラムの各切削移動が、カッターの平ら・球状・V 形の形で格子を削ります（2.5 次元のモデルで、アンダーカットもシャンクもありません）。結果は同じ格子上の部品と比較され、まだ切るべき量と切りすぎた量が分かります。格子、経路の点、作業量には上限があり、それ以上を要するプログラムは拒否されます。ウィンドウも3D 表示もまだなく、実際の切削とは比較されていません。コマンド `removal` は平らな部品に対して計算し、作業のクランプはプロジェクトに保存できます（`src/job.rs`、`src/eh3dfile.rs`）。
 * **警報**（`src/checks.rs`）：材料内への早送り（G0）や表面下での横移動、テーブル外への移動、機械の最低 Z より下の Z、高さより低くクランプの上を通るヘッドは警報（終了コード 1）です。主軸停止での切削、送りなしの切削、上限を超える送りは警告です。直線移動は各クランプに対して厳密に判定されるため、どのステップよりも薄いクランプでも見つかります。 動作のないプログラムには確認する対象がありません。`no findings` ではなく、確認が判定できないという警告になります（終了コード 2、`--strict` では 1）。`--config` のファイルに `inconclusive_exit_zero = yes` を指定するとこの確認は 0 で終了しますが、出力にはその旨が表示されます。
 * **主軸やレーザーの切り忘れ：** `M5`、`M2`、`M30` がなく入ったまま終わるプログラムは警告です（`--laser` ではアラート）。`--laser` では、定出力（`M3`）のままの待機（`G4`）や一時停止（`M0`、`M1`）はアラートです。
 * **リーダーが理解できなかったもの**（工具径補正、固定サイクル、壊れた行）は行番号付きの警報として現れるため、誤読されたプログラムが問題なしと報告されることはありません。
@@ -109,6 +109,8 @@ EH3D-CAM-DEBUGGER は EH3D Fabrication Suite のプログラムの一つです�
 ```text
 eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings (a program with no move is one: nothing was checked), 64 for a wrong option
 eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
+eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep
+eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job, or with --save the ones of that file kept in the project
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json
@@ -136,7 +138,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 テスト
 
-テストは 262 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
+テストは 272 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
 
 ## 🏗️ ビルドとリリース
 
@@ -159,12 +161,14 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 EH3D-CAM-DEBUGGER/
 ├── src/
 │   ├── checks.rs                                ロジックの一部
+│   ├── eh3dfile.rs                              スイートのプロジェクトに保存する作業のクランプ
 │   ├── lib.rs                                   ライブラリ：各コマンドが使うもの
 │   ├── main.rs                                  コマンドライン
 │   ├── removal.rs                               高さマップとしての材料除去、部品との比較
 │   ├── timeline.rs                              ロジックの一部
 │   ├── browse.rs                                ファイルを開くウィンドウのファイル一覧
 │   ├── gui.rs                                   ウィンドウ（egui、gui 機能）：状態を描き、操作を伝える
+│   ├── job.rs                                   コマンドとしての材料除去
 │   ├── lang.rs                                  ウィンドウの文言（8言語）
 │   ├── shot.rs                                  ウィンドウの画像モード（--shot）：画面なしで読み取り・検証される引数
 │   ├── viewport.rs                              画像の拡大縮小と移動（単純な数値）

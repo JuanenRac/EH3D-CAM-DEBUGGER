@@ -18,7 +18,7 @@ The program of the suite that checks a G-code program before it reaches a machin
 ## What it will not do
 
 * No decision about the limits of a machine, its interlocks or its emergency stop (see below).
-* No removal of material and no 3D view: the path is shown from above (see `NOT_YET.md`).
+* The removal of material only as numbers for a flat part (the command `removal`), with no 3D view: the path is shown from above (see `NOT_YET.md`).
 * No guarantee that a program with no findings is safe: the clamps are boxes that a person describes by hand.
 * No change to the program it reads: it only reports.
 * No claim that anything was proven on a machine: the evidence of every capability is `simulator` or `host-test`.

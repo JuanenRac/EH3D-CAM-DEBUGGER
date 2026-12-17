@@ -17,7 +17,7 @@
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-camdebug`) with 262 tests that run on a computer: works out the time of a G-code program and finds rapid moves into the material, moves outside the table, cuts with the spindle off and heads over clamps. It has a window (built with `--features gui`) that opens a G-code program, draws its path in 2D, goes through the moves step by step with a table of the lines and shows the alerts and warnings, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-camdebug`) with 272 tests that run on a computer: works out the time of a G-code program and finds rapid moves into the material, moves outside the table, cuts with the spindle off and heads over clamps. It has a window (built with `--features gui`) that opens a G-code program, draws its path in 2D, goes through the moves step by step with a table of the lines and shows the alerts and warnings, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | Version | `0.1.3` |
 | Maturity | Functional |
-| Tests | 262 |
+| Tests | 272 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -46,7 +46,7 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | works out the time of a G-code program and finds rapid moves into the material, moves outside the table, cuts with the spindle off and heads over clamps; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-camdebug` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 262 tests pass (`cargo test`), with normal cases, edge cases and damaged input. They include a seeded simulation of a machine that runs the program and is held against the debugger with injected faults and recovery. |
+| Tests | 🟡 | 272 tests pass (`cargo test`), with normal cases, edge cases and damaged input. They include a seeded simulation of a machine that runs the program and is held against the debugger with injected faults and recovery. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
 | Window | 🟠 | Written (egui, `--features gui`): open or drop a program, see its path in 2D, go through the moves step by step or play them, a table of the moves, the alerts and warnings, the settings of the machine and the limits; its logic is tested, but it has not been built or looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
@@ -55,7 +55,7 @@ Each line is one part of this repository and the light says how far it is today.
 ## 🎯 Overview
 
 * **The time** (`src/timeline.rs`): every move is a trapezoid of speed from rest to rest with the acceleration and the rapid speed of the machine; the arcs are measured along the arc, a cut with no feed uses a default one, and the total is split in cutting and rapid. It is an upper bound for the moves: a real controller does not stop between moves. The waits of `G4` (`P` in seconds, or in milliseconds in Marlin with `S` in seconds) are not moves and are added apart.
-* **The removal of material** (`src/removal.rs`): the stock is a grid of cells that each hold the height of the material left, and every cutting move of the program carves it with the flat, ball or V shape of the cutter (a model of two dimensions and a half: no undercut and no shank). The result is compared with a part on the same grid and tells what is left to cut and what was cut too deep. The grid, the points of the paths and the work are bounded, and a program that needs more is refused. It has no window or command yet and it has not been compared with a real cut.
+* **The removal of material** (`src/removal.rs`): the stock is a grid of cells that each hold the height of the material left, and every cutting move of the program carves it with the flat, ball or V shape of the cutter (a model of two dimensions and a half: no undercut and no shank). The result is compared with a part on the same grid and tells what is left to cut and what was cut too deep. The grid, the points of the paths and the work are bounded, and a program that needs more is refused. It has no window or 3D view yet and it has not been compared with a real cut. The command `removal` works it out for a flat part, and the clamps of a job can be kept in a project (`src/job.rs`, `src/eh3dfile.rs`).
 * **The alerts** (`src/checks.rs`): a rapid move (G0) into the material or sideways below the surface, a move outside the table, a Z below the lowest one of the machine, and a head that passes over a clamp below its height are alerts (exit code 1); a cut with the spindle off, a cut with no feed and a feed above a limit are warnings. A straight move is tested exactly against each clamp, so a clamp thinner than any step is still found. A program with no move gives the checks nothing to look at: it is not `no findings` but a warning that the check is inconclusive (exit code 2; 1 with `--strict`). `inconclusive_exit_zero = yes` in the file of `--config` ends such a check with 0, and the output still says it.
 * **A spindle or a laser left on:** a program that ends with it on and no `M5`, `M2` or `M30` is a warning (an alert with `--laser`); with `--laser`, a wait (`G4`) or a pause (`M0`, `M1`) at constant power (`M3`) is an alert.
 * **What the reader could not understand** (cutter compensation, canned cycles, a damaged line) comes up as an alert with its line, so a program that was misread is never reported as clean.
@@ -109,6 +109,8 @@ The library is `eh3d_cam_debugger` (`use eh3d_cam_debugger::...`); the command l
 ```text
 eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings (a program with no move is one: nothing was checked), 64 for a wrong option
 eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
+eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep
+eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job, or with --save the ones of that file kept in the project
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json
@@ -136,7 +138,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 262 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 272 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -159,12 +161,14 @@ The version lives in `Cargo.toml` and in `eh3d.project.json`; each version has i
 EH3D-CAM-DEBUGGER/
 ├── src/
 │   ├── checks.rs                                a part of the logic
+│   ├── eh3dfile.rs                              the clamps of a job kept in a project of the suite
 │   ├── lib.rs                                   the library: what every command uses
 │   ├── main.rs                                  the command line
 │   ├── removal.rs                               the removal of material as a heightfield, compared with a part
 │   ├── timeline.rs                              a part of the logic
 │   ├── browse.rs                                the list of files of the window that opens a file
 │   ├── gui.rs                                   the window (egui, with the gui feature): draws the state and passes on what the person does
+│   ├── job.rs                                   the removal of material as a command
 │   ├── lang.rs                                  the words of the window in the eight languages
 │   ├── shot.rs                                  the picture mode of the window (--shot): its arguments, read and checked without a screen
 │   ├── viewport.rs                              zoom and pan of the picture, in plain numbers

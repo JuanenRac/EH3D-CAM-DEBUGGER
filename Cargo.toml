@@ -27,6 +27,8 @@ eh3d-parser-gcode = { version = ">=0.0.7", path = "../EH3D-CORE-LIBS/crates/eh3d
 # the headlines of the notices of the reader in the eight languages
 eh3d-parser-common = { version = ">=0.0.2", path = "../EH3D-CORE-LIBS/crates/eh3d-parser-common" }
 eh3d-serverclient = { version = ">=0.0.1", path = "../EH3D-COMMON/crates/serverclient" }
+# the .eh3d project of the suite: the clamps of the job are read from its branch
+eh3d-project = { version = ">=0.0.1", path = "../EH3D-COMMON/crates/project" }
 
 # the window
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts"], optional = true }

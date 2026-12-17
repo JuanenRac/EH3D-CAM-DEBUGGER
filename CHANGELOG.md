@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A command for the removal of material, and the clamps kept in a project:** `eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER` carves the block with the program (`--shape flat|ball|vee:ANGLE`, `--cell`, `--rapids`) and prints the moves, the volume removed and the lowest point; with `--part-z Z` (a flat part) it tells what is left to cut and what was cut too deep, and ends with 1 when something was cut below the part and with 2 when material is left above it (`src/job.rs`, requirement `CDBG-036`). `eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]` lists the clamps a `.eh3d` project keeps for the job, or keeps those of a text file in the branch `camdebug/` of the project (`src/eh3dfile.rs`), and `--project PROJECT.eh3d` of `check`, `steps` and `removal` adds them to the ones of `--clamp` (`CDBG-030`); the text is checked when it is kept and when it is read back, only the branch of this program changes, and a project with no clamps says so. The window and a 3D view are not here, the job of the suite has no place for its own clamps, and nothing was compared with a real cut. With 10 tests in `tests/removal_job.rs`; `eh3d-project` of EH3D-COMMON is a new path dependency.
+
 - The workflows build against the current EH3D-COMMON and EH3D-CORE-LIBS; the older pinned versions no longer had every crate the code needs.
 
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.

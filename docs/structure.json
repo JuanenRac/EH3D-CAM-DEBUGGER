@@ -41,6 +41,19 @@
           }
         },
         {
+          "name": "eh3dfile.rs",
+          "desc": {
+            "en": "the clamps of a job kept in a project of the suite",
+            "es": "las sujeciones de un trabajo guardadas en un proyecto de la suite",
+            "de": "die Spannmittel eines Auftrags im Projekt der Suite",
+            "fr": "les brides d'un travail gardées dans un projet de la suite",
+            "it": "i bloccaggi di un lavoro tenuti in un progetto della suite",
+            "ja": "スイートのプロジェクトに保存する作業のクランプ",
+            "zh": "保存在套件项目中的作业夹具",
+            "pt": "as fixações de um trabalho guardadas num projeto da suite"
+          }
+        },
+        {
           "name": "lib.rs",
           "desc": {
             "en": "the library: what every command uses",
@@ -116,6 +129,19 @@
             "ja": "ウィンドウ（egui、gui 機能）：状態を描き、操作を伝える",
             "zh": "窗口（egui，gui 特性）：绘制状态并传递用户的操作",
             "pt": "a janela (egui, com a funcionalidade gui): desenha o estado e transmite o que a pessoa faz"
+          }
+        },
+        {
+          "name": "job.rs",
+          "desc": {
+            "en": "the removal of material as a command",
+            "es": "la retirada de material como orden",
+            "de": "der Materialabtrag als Befehl",
+            "fr": "l'enlèvement de matière comme commande",
+            "it": "la rimozione di materiale come comando",
+            "ja": "コマンドとしての材料除去",
+            "zh": "作为命令的材料去除",
+            "pt": "a remoção de material como comando"
           }
         },
         {
