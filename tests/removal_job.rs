@@ -124,7 +124,7 @@ fn a_cut_below_a_part_is_overcut_and_what_is_above_it_is_left() {
     let c = left.comparison.unwrap();
     assert_eq!(c.cells_overcut, 0);
     assert!(c.cells_left > 0 && c.left_mm3 > 0.0);
-    assert_eq!(exit_code(&left), 2);
+    assert_eq!(exit_code(&left), 3);
     assert!(text(&left).contains("left to cut"));
 }
 
@@ -159,20 +159,20 @@ fn the_command_prints_the_numbers_and_ends_with_the_code_of_the_comparison() {
     let (code, _, _) = cli(&[
         "removal", f, "--stock", stock, "--tool", "2", "--part-z", "-1", "--shape", "ball",
     ]);
-    assert!(matches!(code, Some(1) | Some(2)), "{code:?}");
+    assert!(matches!(code, Some(1) | Some(3)), "{code:?}");
     // wrong use is 64 and says what is missing
     let (code, _, err) = cli(&["removal", f, "--tool", "2"]);
-    assert_eq!(code, Some(64), "{err}");
+    assert_eq!(code, Some(2), "{err}");
     assert!(err.contains("--stock"), "{err}");
     let (code, _, err) = cli(&["removal", f, "--stock", stock]);
-    assert_eq!(code, Some(64), "{err}");
+    assert_eq!(code, Some(2), "{err}");
     assert!(err.contains("--tool"), "{err}");
     let (code, _, _) = cli(&["removal", f, "--stock", stock, "--tool", "2", "--cell"]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     let (code, _, _) = cli(&["removal", f, "--stock", "1,2,3", "--tool", "2"]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     let (code, _, _) = cli(&["check", f, "--stock", stock]);
-    assert_eq!(code, Some(64), "an option of removal is not one of check");
+    assert_eq!(code, Some(2), "an option of removal is not one of check");
 }
 
 // ---- the clamps of a project ----
@@ -290,14 +290,14 @@ fn the_clamps_of_the_project_join_the_check_and_the_commands_keep_them() {
         "--project",
         dir.join("none.eh3d").to_str().unwrap(),
     ]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     let (code, _, _) = cli(&["clamps"]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     // a bad file of clamps keeps nothing
     let bad = dir.join("bad.txt");
     std::fs::write(&bad, "1,2,3\n").unwrap();
     let (code, _, err) = cli(&["clamps", p, "--save", bad.to_str().unwrap()]);
-    assert_eq!(code, Some(64), "{err}");
+    assert_eq!(code, Some(2), "{err}");
     let (_, out, _) = cli(&["clamps", p]);
     assert!(out.contains("10,10,20,20,5"), "{out}");
 }

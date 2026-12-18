@@ -133,11 +133,11 @@ pub fn text(r: &RemovalResult) -> String {
     out
 }
 
-/// The exit code of a removal: 1 when something was cut below the part, 2 when material is left above it, 0 otherwise (and with no part nothing can be said, so 0).
+/// The exit code of a removal: 1 when something was cut below the part, 3 (a warning) when material is left above it, 0 otherwise (and with no part nothing can be said, so 0).
 pub fn exit_code(r: &RemovalResult) -> u8 {
     match &r.comparison {
         Some(c) if c.cells_overcut > 0 => 1,
-        Some(c) if c.cells_left > 0 => 2,
+        Some(c) if c.cells_left > 0 => 3,
         _ => 0,
     }
 }

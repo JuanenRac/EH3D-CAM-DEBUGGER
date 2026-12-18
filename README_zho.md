@@ -56,7 +56,7 @@
 
 * **时间**（`src/timeline.rs`）：每次移动按机器的加速度和快速速度，用从静止到静止的速度梯形计算；圆弧沿弧长计量，没有进给的切削使用默认进给，总时间分为切削和快速两部分。这是上限值：真实的控制器在移动之间不会停下。 `G4` 的等待（`P` 为秒；Marlin 中 `P` 为毫秒、`S` 为秒）不是移动，会单独累加。
 * **材料去除**（`src/removal.rs`）：毛坯是一个单元格网格，每个单元格保存剩余材料的高度，程序的每个切削移动都用铣刀的平头、球头或 V 形去切削它（二维半模型：没有底切，也没有刀柄）。结果与同一网格上的零件比较，说明还有多少没切、多少切得太深。网格、路径的点数和计算量都有上限，需要更多的程序会被拒绝。目前还没有窗口或 3D 视图，也没有与真实切削比较过。命令 `removal` 针对平面零件进行计算，作业的夹具可以保存在项目中（`src/job.rs`、`src/eh3dfile.rs`）。
-* **警报**（`src/checks.rs`）：快速移动（G0）进入材料或在表面下横向移动、超出工作台、Z 低于机器最低值，以及刀头低于夹具高度从其上方经过，都是警报（退出码 1）；主轴停转时切削、没有进给的切削和超过限值的进给是警告。直线移动会与每个夹具做精确判断，因此即使夹具比任何步长都薄也能发现。 没有任何移动的程序让检查无内容可查：结果不是 `no findings`，而是一条检查无法定论的警告（退出码 2；使用 `--strict` 时为 1）。在 `--config` 文件中写 `inconclusive_exit_zero = yes` 可让这样的检查以 0 结束，输出仍会说明。
+* **警报**（`src/checks.rs`）：快速移动（G0）进入材料或在表面下横向移动、超出工作台、Z 低于机器最低值，以及刀头低于夹具高度从其上方经过，都是警报（退出码 1）；主轴停转时切削、没有进给的切削和超过限值的进给是警告。直线移动会与每个夹具做精确判断，因此即使夹具比任何步长都薄也能发现。 没有任何移动的程序让检查无内容可查：结果不是 `no findings`，而是一条检查无法定论的警告（退出码 3；使用 `--strict` 时为 1）。在 `--config` 文件中写 `inconclusive_exit_zero = yes` 可让这样的检查以 0 结束，输出仍会说明。
 * **主轴或激光未关闭：** 程序结束时仍开启且没有 `M5`、`M2` 或 `M30`，会给出警告（使用 `--laser` 时为报警）；使用 `--laser` 时，在恒定功率（`M3`）下等待（`G4`）或暂停（`M0`、`M1`）为报警。
 * **读取器无法理解的内容**（刀具半径补偿、固定循环、损坏的行）会作为带行号的警报出现，因此被误读的程序绝不会被报告为没有问题。
 * **圆弧、`--strict` 与会移动原点的代码：** 工作台范围和压板沿 G2 或 G3 的圆弧检查，而不是沿其弦；`--strict` 把每个警告都变成警报（退出码 1），适合把退出码当作机床前关卡的流程；含有 G92、G53、G28、G30 或 G10 的程序会被报告，而不是当作干净通过。
@@ -107,7 +107,7 @@ EH3D-CAM-DEBUGGER 是 EH3D Fabrication Suite 的一个程序。它以库和命�
 库为 `eh3d_cam_debugger`（`use eh3d_cam_debugger::...`），命令行为 `eh3d-camdebug`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。没有网络访问。
 
 ```text
-eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings (a program with no move is one: nothing was checked), 64 for a wrong option
+eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
 eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
 eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep
 eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job, or with --save the ones of that file kept in the project

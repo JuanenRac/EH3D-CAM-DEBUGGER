@@ -25,9 +25,9 @@ use std::process::ExitCode;
 
 const HELP: &str = "eh3d-camdebug: checks a G-code program before it reaches a machine
 
-  eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings (a program with no move is one: nothing was checked), 64 for a wrong option
+  eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
   eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
-  eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep (exit code 1 when something was cut below the part, 2 when material is left above it)
+  eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep (exit code 1 when something was cut below the part, 3 when material is left above it)
   eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job (one X0,Y0,X1,Y1,HEIGHT to a line), or with --save the ones of that file kept in the project
   eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the file) and what the server answers
   eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui): with no arguments, with a program or with gui it opens; the commands above never open it
@@ -240,7 +240,7 @@ fn too_large(size: usize, limit: usize) -> String {
     }
 }
 
-/// How a run ends badly, for the exit code of the convention of the suite: a wrong use is 64, a failure (a file that cannot be read, a limit, a check that cannot run) is 1.
+/// How a run ends badly, for the exit code of the convention of the suite: a wrong use is 2, a failure (a file that cannot be read, a limit, a check that cannot run) is 1.
 enum Fail {
     Usage(String),
     Failed(String),
@@ -352,7 +352,7 @@ fn exit_code(findings: &[Finding], exit_zero: bool) -> u8 {
     } else if has_alerts(findings) {
         1
     } else {
-        2
+        3
     }
 }
 
@@ -365,7 +365,7 @@ fn exit_zero_from(config: Option<&str>) -> Result<bool, String> {
     inconclusive_exit_zero(&text).map_err(|e| format!("{path}: {e}"))
 }
 
-/// The exit code of a run: 0 nothing to say, 1 an alert, 2 only warnings (64 and 1 for the runs that failed are in `main`).
+/// The exit code of a run: 0 nothing to say, 1 an alert, 3 only warnings (2 for a wrong use and 1 for the runs that failed are in `main`).
 fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     if args.is_empty() || matches!(args[0].as_str(), "help" | "--help" | "-h") {
         println!("{HELP}");
@@ -767,7 +767,7 @@ fn main() -> ExitCode {
         Ok(code) => ExitCode::from(code),
         Err(Fail::Usage(e)) => {
             eprintln!("error: {e}");
-            ExitCode::from(64)
+            ExitCode::from(2)
         }
         Err(Fail::Failed(e)) => {
             eprintln!("error: {e}");

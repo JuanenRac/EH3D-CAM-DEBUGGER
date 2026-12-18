@@ -56,7 +56,7 @@
 
 * **時間**（`src/timeline.rs`）：各移動は、機械の加速度と早送り速度による停止から停止までの速度台形として計算します。円弧は弧に沿って測り、送りのない切削は既定値を使い、合計は切削と早送りに分けます。実際のコントローラーは移動間で止まらないため、上限値です。 `G4` の待機（`P` は秒、Marlin ではミリ秒で `S` が秒）は移動ではないため、別に加算されます。
 * **材料除去**（`src/removal.rs`）：素材は、それぞれ残った材料の高さを持つセルの格子で、プログラムの各切削移動が、カッターの平ら・球状・V 形の形で格子を削ります（2.5 次元のモデルで、アンダーカットもシャンクもありません）。結果は同じ格子上の部品と比較され、まだ切るべき量と切りすぎた量が分かります。格子、経路の点、作業量には上限があり、それ以上を要するプログラムは拒否されます。ウィンドウも3D 表示もまだなく、実際の切削とは比較されていません。コマンド `removal` は平らな部品に対して計算し、作業のクランプはプロジェクトに保存できます（`src/job.rs`、`src/eh3dfile.rs`）。
-* **警報**（`src/checks.rs`）：材料内への早送り（G0）や表面下での横移動、テーブル外への移動、機械の最低 Z より下の Z、高さより低くクランプの上を通るヘッドは警報（終了コード 1）です。主軸停止での切削、送りなしの切削、上限を超える送りは警告です。直線移動は各クランプに対して厳密に判定されるため、どのステップよりも薄いクランプでも見つかります。 動作のないプログラムには確認する対象がありません。`no findings` ではなく、確認が判定できないという警告になります（終了コード 2、`--strict` では 1）。`--config` のファイルに `inconclusive_exit_zero = yes` を指定するとこの確認は 0 で終了しますが、出力にはその旨が表示されます。
+* **警報**（`src/checks.rs`）：材料内への早送り（G0）や表面下での横移動、テーブル外への移動、機械の最低 Z より下の Z、高さより低くクランプの上を通るヘッドは警報（終了コード 1）です。主軸停止での切削、送りなしの切削、上限を超える送りは警告です。直線移動は各クランプに対して厳密に判定されるため、どのステップよりも薄いクランプでも見つかります。 動作のないプログラムには確認する対象がありません。`no findings` ではなく、確認が判定できないという警告になります（終了コード 3、`--strict` では 1）。`--config` のファイルに `inconclusive_exit_zero = yes` を指定するとこの確認は 0 で終了しますが、出力にはその旨が表示されます。
 * **主軸やレーザーの切り忘れ：** `M5`、`M2`、`M30` がなく入ったまま終わるプログラムは警告です（`--laser` ではアラート）。`--laser` では、定出力（`M3`）のままの待機（`G4`）や一時停止（`M0`、`M1`）はアラートです。
 * **リーダーが理解できなかったもの**（工具径補正、固定サイクル、壊れた行）は行番号付きの警報として現れるため、誤読されたプログラムが問題なしと報告されることはありません。
 * **円弧、`--strict`、原点を動かすコード：** テーブルの範囲とクランプは、G2・G3 の弦ではなく円弧に沿って検査されます。`--strict` はすべての警告をアラートにし（終了コード 1）、終了コードを機械の前の関門にする運用で使えます。G92、G53、G28、G30、G10 を含むプログラムは、問題なしとして通らず報告されます。
@@ -107,7 +107,7 @@ EH3D-CAM-DEBUGGER は EH3D Fabrication Suite のプログラムの一つです�
 ライブラリは `eh3d_cam_debugger`（`use eh3d_cam_debugger::...`）、コマンドラインは `eh3d-camdebug` です。コマンドは次のとおりで、結果は標準出力に表示され、エラーは標準エラー出力に 0 以外の終了コードで報告されます。ネットワークアクセスはありません。
 
 ```text
-eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings (a program with no move is one: nothing was checked), 64 for a wrong option
+eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
 eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
 eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep
 eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job, or with --save the ones of that file kept in the project
