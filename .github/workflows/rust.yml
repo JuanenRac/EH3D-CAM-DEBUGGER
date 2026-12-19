@@ -23,7 +23,7 @@ permissions:
 
 env:
   # The tag or the full commit of each sibling repository this one is built against (name=tag, separated by spaces); a sibling that is not listed is taken at main.
-  SIBLING_REFS: "EH3D-COMMON=v0.4.5 EH3D-CORE-LIBS=v0.1.7"
+  SIBLING_REFS: "EH3D-COMMON=v0.4.9 EH3D-CORE-LIBS=v0.1.9"
 
 jobs:
   rust:
