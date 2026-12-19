@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The third-party notices list every dependency of this version again.
+
 ## [0.1.4] - The removal of material is a command that compares with a flat part, and the clamps of a job are kept in a project
 
 - **The exit codes follow the one convention of the suite (changes exit codes):** a wrong option or command now ends with 2, it was 64; a check with only warnings (a program with no move is one) and a removal that leaves material above the part now end with 3, the code of a result that was reached with warnings, it was 2; an alert, a failure of the work and `--strict` keep 1. A script that tests for 2 or 64 must be changed. The help, the README files in the eight languages and the tests say and check the new codes. Checked with the tests of the command line only.
