@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The workflows build against the current EH3D-COMMON and EH3D-CORE-LIBS.
+
 - The third-party notices list every dependency of this version again.
 
 ## [0.1.4] - The removal of material is a command that compares with a flat part, and the clamps of a job are kept in a project
