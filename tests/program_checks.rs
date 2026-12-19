@@ -290,7 +290,7 @@ fn the_new_options_check_a_plunge_the_end_height_and_the_closing_of_the_program(
         "1",
         "--require-end",
     ]);
-    assert_eq!(code, Some(2), "{out}");
+    assert_eq!(code, Some(3), "{out}");
     assert!(
         out.contains("warning line 4: the plunge of 6.000 mm goes down at 200 mm/min"),
         "{out}"
@@ -323,11 +323,11 @@ fn a_plunge_limit_that_is_not_more_than_zero_or_not_a_number_is_a_wrong_use() {
         ("x", "not a number"),
     ] {
         let (code, _, err) = run(&["check", &f, "--max-plunge", value]);
-        assert_eq!(code, Some(64), "{value}");
+        assert_eq!(code, Some(2), "{value}");
         assert!(err.contains(what), "{value}: {err}");
     }
     let (code, _, err) = run(&["check", &f, "--end-z", "up"]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     assert!(err.contains("--end-z"), "{err}");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -343,7 +343,7 @@ fn check_json_is_one_object_with_the_same_exit_code_and_steps_does_not_take_it()
         "{out}"
     );
     let (code, out, _) = run(&["check", &f, "--json", "--max-plunge", "100"]);
-    assert_eq!(code, Some(2));
+    assert_eq!(code, Some(3));
     assert!(
         out.contains("\"level\":\"warning\"") && out.contains("the plunge of 6.000 mm"),
         "{out}"
@@ -352,7 +352,7 @@ fn check_json_is_one_object_with_the_same_exit_code_and_steps_does_not_take_it()
     assert_eq!(code, Some(1));
     assert!(out.contains("\"level\":\"alert\""), "{out}");
     let (code, _, err) = run(&["steps", &f, "--json"]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     assert!(err.contains("--json is an option of check"), "{err}");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -383,7 +383,7 @@ fn a_laser_left_on_at_the_end_is_an_alert_and_a_spindle_a_warning() {
     assert_eq!(code, Some(1), "{out}");
     assert!(out.contains("ends with the laser on"), "{out}");
     let (code, out) = check_file("end_spindle", program, &[]);
-    assert_eq!(code, Some(2), "{out}");
+    assert_eq!(code, Some(3), "{out}");
     assert!(out.contains("ends with the spindle on"), "{out}");
     // off, ended or at no power: nothing to say
     for (name, program) in [
@@ -424,13 +424,13 @@ fn constant_laser_power_in_a_wait_or_a_pause_is_an_alert() {
 fn a_program_with_no_move_is_inconclusive_and_not_a_pass() {
     let (dir, f) = program("nomove", "G21 G90\nM3 S1000\nM5\nM2\n");
     let (code, out, err) = run(&["check", &f]);
-    assert_eq!(code, Some(2), "{out}{err}");
+    assert_eq!(code, Some(3), "{out}{err}");
     assert!(
         out.contains("inconclusive: the program has no move") && !out.contains("no findings"),
         "{out}"
     );
     let (code, out, _) = run(&["check", &f, "--json"]);
-    assert_eq!(code, Some(2), "{out}");
+    assert_eq!(code, Some(3), "{out}");
     assert!(out.contains("the program has no move"), "{out}");
     assert_eq!(run(&["check", &f, "--strict"]).0, Some(1));
     // the setting of the file gives the exit code 0 back; the output still says it
@@ -441,6 +441,6 @@ fn a_program_with_no_move_is_inconclusive_and_not_a_pass() {
     assert!(out.contains("the program has no move"), "{out}");
     fs::write(&cfg, "inconclusive_exit_zero = perhaps\n").unwrap();
     let (code, _, err) = run(&["check", &f, "--config", &cfg]);
-    assert_eq!(code, Some(64), "{err}");
+    assert_eq!(code, Some(2), "{err}");
     let _ = fs::remove_dir_all(&dir);
 }

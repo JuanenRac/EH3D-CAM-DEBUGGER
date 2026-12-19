@@ -25,8 +25,10 @@ use std::process::ExitCode;
 
 const HELP: &str = "eh3d-camdebug: checks a G-code program before it reaches a machine
 
-  eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings (a program with no move is one: nothing was checked), 64 for a wrong option
+  eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
   eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
+  eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep (exit code 1 when something was cut below the part, 3 when material is left above it)
+  eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job (one X0,Y0,X1,Y1,HEIGHT to a line), or with --save the ones of that file kept in the project
   eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the file) and what the server answers
   eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui): with no arguments, with a program or with gui it opens; the commands above never open it
   eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
@@ -35,6 +37,8 @@ Options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300, used wh
          --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --laser (M3 or M4 with S0 is not burning)  --clamp X0,Y0,X1,Y1,HEIGHT (as many as needed)
          --max-plunge MM_MIN (warn of a plunge, a cut that goes down at least as far as it goes along, faster than that)  --end-z Z (warn when the program ends with the tool below Z)
          --require-end (warn when the program does not end with M2 or M30)
+         --project PROJECT.eh3d (the clamps kept in the project join the ones of --clamp)
+removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids (rapids and moves with the spindle off carve too)  --part-z Z (a flat part at that height)  --tolerance MM (0.01)
          --strict (every warning is an alert too: exit code 1 for a cut with the spindle off, for one)
          --json (check prints one JSON object, with the findings, instead of the text; the exit code is the same)
          --ignore CODE[,CODE] (leave out the notices of the reader with those codes, for example line-too-long)  --max-bytes N (the largest file, 268435456 by default)
@@ -236,7 +240,7 @@ fn too_large(size: usize, limit: usize) -> String {
     }
 }
 
-/// How a run ends badly, for the exit code of the convention of the suite: a wrong use is 64, a failure (a file that cannot be read, a limit, a check that cannot run) is 1.
+/// How a run ends badly, for the exit code of the convention of the suite: a wrong use is 2, a failure (a file that cannot be read, a limit, a check that cannot run) is 1.
 enum Fail {
     Usage(String),
     Failed(String),
@@ -348,7 +352,7 @@ fn exit_code(findings: &[Finding], exit_zero: bool) -> u8 {
     } else if has_alerts(findings) {
         1
     } else {
-        2
+        3
     }
 }
 
@@ -361,7 +365,7 @@ fn exit_zero_from(config: Option<&str>) -> Result<bool, String> {
     inconclusive_exit_zero(&text).map_err(|e| format!("{path}: {e}"))
 }
 
-/// The exit code of a run: 0 nothing to say, 1 an alert, 2 only warnings (64 and 1 for the runs that failed are in `main`).
+/// The exit code of a run: 0 nothing to say, 1 an alert, 3 only warnings (2 for a wrong use and 1 for the runs that failed are in `main`).
 fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     if args.is_empty() || matches!(args[0].as_str(), "help" | "--help" | "-h") {
         println!("{HELP}");
@@ -377,8 +381,11 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     if cmd == "server" {
         return server_command(args);
     }
+    if cmd == "clamps" {
+        return clamps_command(args);
+    }
     // an unknown command is refused before any file is read
-    if !matches!(cmd.as_str(), "check" | "steps") {
+    if !matches!(cmd.as_str(), "check" | "steps" | "removal") {
         return Err(Fail::Usage(format!("{cmd}: unknown command (see help)")));
     }
     if args.is_empty() {
@@ -391,9 +398,16 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             "{file}: the file comes first, before the options (see help)"
         )));
     }
+    // the options that only some commands know are taken out before the common ones are read, so that a misspelt option is still refused
+    let project = take_value(&mut args, "--project").map_err(Fail::Usage)?;
+    let removal = if cmd == "removal" {
+        Some(take_removal(&mut args).map_err(Fail::Usage)?)
+    } else {
+        None
+    };
     let Options {
         machine,
-        limits,
+        mut limits,
         dialect,
         strict: strict_mode,
         laser,
@@ -410,6 +424,11 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
         None
     };
     let exit_zero = exit_zero_from(config.as_deref()).map_err(Fail::Usage)?;
+    if let Some(path) = &project {
+        let kept = eh3d_cam_debugger::eh3dfile::read_clamps(std::path::Path::new(path))
+            .map_err(Fail::Usage)?;
+        limits.clamps.extend(kept);
+    }
     let bytes = read_file_limited(std::path::Path::new(&file), &InputLimits { max_bytes })
         .map_err(|e| match e {
             ReadError::TooLarge(InputError::TooLarge { size, limit }) => {
@@ -565,8 +584,111 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             }
             Ok(0)
         }
+        "removal" => {
+            let Some(job) = removal else {
+                return Err(Fail::Usage("removal needs --stock and --tool".into()));
+            };
+            let result = eh3d_cam_debugger::job::run(&trace, &job).map_err(Fail::Failed)?;
+            print!("{}", eh3d_cam_debugger::job::text(&result));
+            Ok(eh3d_cam_debugger::job::exit_code(&result))
+        }
         other => Err(Fail::Usage(format!("{other}: unknown command (see help)"))),
     }
+}
+
+/// Takes `name VALUE` out of the arguments; an option with no value is an error.
+fn take_value(args: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
+    let Some(i) = args.iter().position(|a| a == name) else {
+        return Ok(None);
+    };
+    let value = args
+        .get(i + 1)
+        .cloned()
+        .ok_or_else(|| format!("{name} needs a value"))?;
+    args.drain(i..=i + 1);
+    Ok(Some(value))
+}
+
+/// Takes the switch `name` out of the arguments, and says whether it was there.
+fn take_switch(args: &mut Vec<String>, name: &str) -> bool {
+    match args.iter().position(|a| a == name) {
+        Some(i) => {
+            args.remove(i);
+            true
+        }
+        None => false,
+    }
+}
+
+fn take_number(args: &mut Vec<String>, name: &str, default: f64) -> Result<f64, String> {
+    match take_value(args, name)? {
+        None => Ok(default),
+        Some(v) => nums(&v, 1, name).map(|n| n[0]),
+    }
+}
+
+/// The options of `removal`: the block, the cutter and the part.
+fn take_removal(args: &mut Vec<String>) -> Result<eh3d_cam_debugger::job::RemovalJob, String> {
+    use eh3d_cam_debugger::job::{self, RemovalJob};
+    use eh3d_cam_debugger::removal::{Cutter, Shape};
+    let cell = take_number(args, "--cell", job::DEFAULT_CELL_MM)?;
+    let stock =
+        take_value(args, "--stock")?.ok_or("removal needs --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM")?;
+    let diameter = take_value(args, "--tool")?.ok_or("removal needs --tool DIAMETER")?;
+    let shape = match take_value(args, "--shape")? {
+        Some(s) => job::parse_shape(&s)?,
+        None => Shape::Flat,
+    };
+    let part_z = match take_value(args, "--part-z")? {
+        Some(v) => Some(nums(&v, 1, "--part-z")?[0]),
+        None => None,
+    };
+    Ok(RemovalJob {
+        spec: job::parse_stock(&stock, cell)?,
+        cutter: Cutter {
+            diameter_mm: nums(&diameter, 1, "--tool")?[0],
+            shape,
+        },
+        rapids: take_switch(args, "--rapids"),
+        part_z_mm: part_z,
+        tolerance_mm: take_number(args, "--tolerance", job::DEFAULT_TOLERANCE_MM)?,
+    })
+}
+
+/// `clamps PROJECT.eh3d [--save FILE.txt]`: the clamps a project keeps, or the ones of a text file kept in it.
+fn clamps_command(mut args: Vec<String>) -> Result<u8, Fail> {
+    let save = take_value(&mut args, "--save").map_err(Fail::Usage)?;
+    let [project] = args.as_slice() else {
+        return Err(Fail::Usage(
+            "clamps takes one project: clamps PROJECT.eh3d [--save FILE.txt]".into(),
+        ));
+    };
+    let path = std::path::Path::new(project);
+    if let Some(file) = save {
+        let bytes = read_file_limited(
+            std::path::Path::new(&file),
+            &InputLimits {
+                max_bytes: eh3d_cam_debugger::eh3dfile::MAX_BYTES,
+            },
+        )
+        .map_err(|e| format!("{file}: {e}"))?;
+        let text = String::from_utf8(bytes).map_err(|_| format!("{file}: not text"))?;
+        let clamps = eh3d_cam_debugger::eh3dfile::parse_clamps(&text)
+            .map_err(|e| Fail::Usage(format!("{file}: {e}")))?;
+        let told = eh3d_cam_debugger::eh3dfile::save_clamps(path, &clamps).map_err(Fail::Failed)?;
+        for line in told {
+            eprintln!("note: {line}");
+        }
+        println!("{} clamp(s) kept in {project}", clamps.len());
+        return Ok(0);
+    }
+    let clamps = eh3d_cam_debugger::eh3dfile::read_clamps(path).map_err(Fail::Failed)?;
+    if clamps.is_empty() {
+        println!("the project keeps no clamps");
+    } else {
+        print!("{}", eh3d_cam_debugger::eh3dfile::clamps_text(&clamps));
+    }
+    Ok(0)
 }
 
 /// Whether the program opens its window instead of running a command, and the program to open in it: no arguments, `gui` (with a program or without), or a single program given by
@@ -645,7 +767,7 @@ fn main() -> ExitCode {
         Ok(code) => ExitCode::from(code),
         Err(Fail::Usage(e)) => {
             eprintln!("error: {e}");
-            ExitCode::from(64)
+            ExitCode::from(2)
         }
         Err(Fail::Failed(e)) => {
             eprintln!("error: {e}");

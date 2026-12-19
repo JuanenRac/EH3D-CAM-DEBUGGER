@@ -70,7 +70,7 @@ fn the_command_line_applies_the_limit_the_encoding_and_the_filter() {
     fs::write(&file, latin1()).unwrap();
     let f = file.to_str().unwrap();
     let (code, out, _) = run(&["check", f]);
-    assert_eq!(code, Some(2), "only warnings: {out}");
+    assert_eq!(code, Some(3), "only warnings: {out}");
     assert!(out.contains("[input-not-utf8]"), "{out}");
     assert!(out.contains("[unknown-g-code]"), "{out}");
     // an accented letter in a comment is taken: only what GRBL obeys there is told
@@ -81,7 +81,7 @@ fn the_command_line_applies_the_limit_the_encoding_and_the_filter() {
     assert_eq!(code, Some(1));
     assert!(err.contains("above the limit"), "{err}");
     let (code, _, err) = run(&["check", f, "--ignore", "no-such-code"]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     assert!(err.contains("not a code"), "{err}");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -195,14 +195,14 @@ fn the_report_of_a_check_is_kept_on_the_server_as_json_whether_the_text_or_the_j
     let (address, handle) = local_server(2, "201 Created", CREATED);
     let cfg = link_file(&dir, &address);
     let (code, out, err) = run(&["check", &f, "--config", &cfg, "--to-server"]);
-    assert!(matches!(code, Some(0) | Some(2)), "{code:?} {err}");
+    assert!(matches!(code, Some(0) | Some(3)), "{code:?} {err}");
     assert!(out.contains("time (upper bound)"), "{out}");
     assert!(
         out.contains("kept on the server: p.nc.report.json as a-7"),
         "{out}"
     );
     let (code, out, err) = run(&["check", &f, "--json", "--config", &cfg, "--to-server"]);
-    assert!(matches!(code, Some(0) | Some(2)), "{code:?} {err}");
+    assert!(matches!(code, Some(0) | Some(3)), "{code:?} {err}");
     assert!(
         out.contains("kept on the server: p.nc.report.json as a-7"),
         "{out}"
@@ -249,7 +249,7 @@ fn the_steps_are_kept_on_the_server_as_text() {
 fn to_server_without_a_server_is_a_wrong_use_and_the_local_mode_is_untouched() {
     let (dir, f) = program("no_server");
     let (code, _, err) = run(&["check", &f, "--to-server"]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     assert!(err.contains("--config"), "{err}");
     let cfg = dir.join("none.cfg");
     fs::write(&cfg, "# no server here\n").unwrap();
@@ -260,10 +260,10 @@ fn to_server_without_a_server_is_a_wrong_use_and_the_local_mode_is_untouched() {
         cfg.to_str().unwrap(),
         "--to-server",
     ]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     assert!(err.contains("server mode is off"), "{err}");
     let (code, out, _) = run(&["check", &f]);
-    assert!(matches!(code, Some(0) | Some(2)));
+    assert!(matches!(code, Some(0) | Some(3)));
     assert!(!out.contains("kept on the server"));
     let _ = fs::remove_dir_all(&dir);
 }
@@ -309,7 +309,7 @@ fn the_server_command_shows_the_link_without_the_token_and_what_the_server_answe
     assert_eq!(code, Some(0));
     assert!(out.contains("server mode is off"), "{out}");
     let (code, _, err) = run(&["server", "restart"]);
-    assert_eq!(code, Some(64));
+    assert_eq!(code, Some(2));
     assert!(err.contains("unknown"), "{err}");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -321,7 +321,7 @@ fn the_keys_of_the_link_are_read_from_the_config_file_with_their_ranges() {
     let c = cfg.to_str().unwrap();
     fs::write(&cfg, "server_address = 10.0.0.5:18200\nserver_token = abc\nserver_machine = bench\nserver_timeout_s = 120\nserver_retries = 5\nserver_mdns = off\nserver_max_answer_mib = 8\nsomething_else = 1\n").unwrap();
     let (code, _, err) = run(&["check", &f, "--config", c]);
-    assert!(matches!(code, Some(0) | Some(2)), "{code:?} {err}");
+    assert!(matches!(code, Some(0) | Some(3)), "{code:?} {err}");
     for (text, word) in [
         ("server_timeout_s = 0\n", "server_timeout_s"),
         ("server_retries = 6\n", "server_retries"),
@@ -330,7 +330,7 @@ fn the_keys_of_the_link_are_read_from_the_config_file_with_their_ranges() {
     ] {
         fs::write(&cfg, text).unwrap();
         let (code, _, err) = run(&["check", &f, "--config", c]);
-        assert_eq!(code, Some(64), "{text}");
+        assert_eq!(code, Some(2), "{text}");
         assert!(err.contains(word) && err.contains("line"), "{text}: {err}");
     }
     let _ = fs::remove_dir_all(&dir);

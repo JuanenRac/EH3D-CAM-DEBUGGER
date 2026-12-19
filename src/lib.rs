@@ -11,8 +11,10 @@
 
 pub mod browse;
 pub mod checks;
+pub mod eh3dfile;
 #[cfg(feature = "gui")]
 pub mod gui;
+pub mod job;
 pub mod lang;
 pub mod removal;
 pub mod server;

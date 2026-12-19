@@ -17,7 +17,7 @@
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-camdebug`），有 262 个在电脑上运行的测试：计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序，以 2D 绘制其路径，借助行表逐步查看每一次移动，并显示警报和警告，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-camdebug`），有 272 个在电脑上运行的测试：计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序，以 2D 绘制其路径，借助行表逐步查看每一次移动，并显示警报和警告，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -30,7 +30,7 @@
 |---|---|
 | 版本 | `0.1.3` |
 | 成熟度 | 可用 |
-| 测试 | 262 |
+| 测试 | 272 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -46,7 +46,7 @@
 |---|---|---|
 | 核心 | 🟡 | 计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-camdebug` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 262 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对运行程序并与调试器对照的机器的固定种子模拟，含注入故障与恢复。 |
+| 测试 | 🟡 | 272 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对运行程序并与调试器对照的机器的固定种子模拟，含注入故障与恢复。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入程序、以 2D 查看路径、逐步或连续播放每次移动、移动表、警报和警告、机器设置和范围；其逻辑已测试，但尚未构建，也尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -55,8 +55,8 @@
 ## 🎯 概述
 
 * **时间**（`src/timeline.rs`）：每次移动按机器的加速度和快速速度，用从静止到静止的速度梯形计算；圆弧沿弧长计量，没有进给的切削使用默认进给，总时间分为切削和快速两部分。这是上限值：真实的控制器在移动之间不会停下。 `G4` 的等待（`P` 为秒；Marlin 中 `P` 为毫秒、`S` 为秒）不是移动，会单独累加。
-* **材料去除**（`src/removal.rs`）：毛坯是一个单元格网格，每个单元格保存剩余材料的高度，程序的每个切削移动都用铣刀的平头、球头或 V 形去切削它（二维半模型：没有底切，也没有刀柄）。结果与同一网格上的零件比较，说明还有多少没切、多少切得太深。网格、路径的点数和计算量都有上限，需要更多的程序会被拒绝。目前还没有窗口或命令，也没有与真实切削比较过。
-* **警报**（`src/checks.rs`）：快速移动（G0）进入材料或在表面下横向移动、超出工作台、Z 低于机器最低值，以及刀头低于夹具高度从其上方经过，都是警报（退出码 1）；主轴停转时切削、没有进给的切削和超过限值的进给是警告。直线移动会与每个夹具做精确判断，因此即使夹具比任何步长都薄也能发现。 没有任何移动的程序让检查无内容可查：结果不是 `no findings`，而是一条检查无法定论的警告（退出码 2；使用 `--strict` 时为 1）。在 `--config` 文件中写 `inconclusive_exit_zero = yes` 可让这样的检查以 0 结束，输出仍会说明。
+* **材料去除**（`src/removal.rs`）：毛坯是一个单元格网格，每个单元格保存剩余材料的高度，程序的每个切削移动都用铣刀的平头、球头或 V 形去切削它（二维半模型：没有底切，也没有刀柄）。结果与同一网格上的零件比较，说明还有多少没切、多少切得太深。网格、路径的点数和计算量都有上限，需要更多的程序会被拒绝。目前还没有窗口或 3D 视图，也没有与真实切削比较过。命令 `removal` 针对平面零件进行计算，作业的夹具可以保存在项目中（`src/job.rs`、`src/eh3dfile.rs`）。
+* **警报**（`src/checks.rs`）：快速移动（G0）进入材料或在表面下横向移动、超出工作台、Z 低于机器最低值，以及刀头低于夹具高度从其上方经过，都是警报（退出码 1）；主轴停转时切削、没有进给的切削和超过限值的进给是警告。直线移动会与每个夹具做精确判断，因此即使夹具比任何步长都薄也能发现。 没有任何移动的程序让检查无内容可查：结果不是 `no findings`，而是一条检查无法定论的警告（退出码 3；使用 `--strict` 时为 1）。在 `--config` 文件中写 `inconclusive_exit_zero = yes` 可让这样的检查以 0 结束，输出仍会说明。
 * **主轴或激光未关闭：** 程序结束时仍开启且没有 `M5`、`M2` 或 `M30`，会给出警告（使用 `--laser` 时为报警）；使用 `--laser` 时，在恒定功率（`M3`）下等待（`G4`）或暂停（`M0`、`M1`）为报警。
 * **读取器无法理解的内容**（刀具半径补偿、固定循环、损坏的行）会作为带行号的警报出现，因此被误读的程序绝不会被报告为没有问题。
 * **圆弧、`--strict` 与会移动原点的代码：** 工作台范围和压板沿 G2 或 G3 的圆弧检查，而不是沿其弦；`--strict` 把每个警告都变成警报（退出码 1），适合把退出码当作机床前关卡的流程；含有 G92、G53、G28、G30 或 G10 的程序会被报告，而不是当作干净通过。
@@ -107,8 +107,10 @@ EH3D-CAM-DEBUGGER 是 EH3D Fabrication Suite 的一个程序。它以库和命�
 库为 `eh3d_cam_debugger`（`use eh3d_cam_debugger::...`），命令行为 `eh3d-camdebug`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。没有网络访问。
 
 ```text
-eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 2 when there are only warnings (a program with no move is one: nothing was checked), 64 for a wrong option
+eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
 eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
+eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep
+eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job, or with --save the ones of that file kept in the project
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json
@@ -136,7 +138,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 测试
 
-测试套件有 262 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 272 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
@@ -159,12 +161,14 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 EH3D-CAM-DEBUGGER/
 ├── src/
 │   ├── checks.rs                                逻辑的一部分
+│   ├── eh3dfile.rs                              保存在套件项目中的作业夹具
 │   ├── lib.rs                                   库：每个命令所使用的部分
 │   ├── main.rs                                  命令行
 │   ├── removal.rs                               以高度场计算的材料去除，并与零件比较
 │   ├── timeline.rs                              逻辑的一部分
 │   ├── browse.rs                                打开文件窗口的文件列表
 │   ├── gui.rs                                   窗口（egui，gui 特性）：绘制状态并传递用户的操作
+│   ├── job.rs                                   作为命令的材料去除
 │   ├── lang.rs                                  窗口的文字（八种语言）
 │   ├── shot.rs                                  窗口的截图模式（--shot）：无需屏幕即可读取和检查其参数
 │   ├── viewport.rs                              图像的缩放和平移（纯数值）
