@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The lints are the same block in every Rust repository of the suite:** `[workspace.lints.rust]` refuses unsafe code and `[workspace.lints.clippy]` denies the default groups plus `dbg_macro`, `todo` and `unimplemented`; every package takes the block with `[lints] workspace = true`.
+
+- **The zoom and pan, the list of files and the languages of the window come from the shared kit:** `browse` and `viewport` are `eh3d-gui-kit` of EH3D-COMMON and the languages of the window are `eh3d_i18n::Lang`; the copies are removed and their 16 tests run in the kit. The picture mode keeps its own file because its default size (1280 by 780) is not the one of the kit. Nothing changes for the person who uses the program.
+
 - The workflows build against the current EH3D-COMMON and EH3D-CORE-LIBS.
 
 - The third-party notices list every dependency of this version again.

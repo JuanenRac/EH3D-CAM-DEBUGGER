@@ -67,9 +67,6 @@
       ],
       "code": [
         "src/window.rs::pub struct Window",
-        "src/viewport.rs::pub struct Viewport",
-        "src/lang.rs::pub enum Lang",
-        "src/browse.rs::pub struct Browser",
         "src/gui.rs::pub fn run"
       ]
     },

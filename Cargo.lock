@@ -751,6 +751,8 @@ name = "eh3d-cam-debugger"
 version = "0.1.4"
 dependencies = [
  "eframe",
+ "eh3d-gui-kit",
+ "eh3d-i18n",
  "eh3d-parser-common",
  "eh3d-parser-gcode",
  "eh3d-project",
@@ -787,6 +789,17 @@ version = "0.0.1"
 dependencies = [
  "eh3d-safepath",
 ]
+
+[[package]]
+name = "eh3d-gui-kit"
+version = "0.0.1"
+dependencies = [
+ "eh3d-i18n",
+]
+
+[[package]]
+name = "eh3d-i18n"
+version = "0.0.1"
 
 [[package]]
 name = "eh3d-parser-common"

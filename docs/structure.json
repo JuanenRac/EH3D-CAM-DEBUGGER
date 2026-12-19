@@ -106,19 +106,6 @@
           }
         },
         {
-          "name": "browse.rs",
-          "desc": {
-            "en": "the list of files of the window that opens a file",
-            "es": "la lista de ficheros de la ventana que abre un fichero",
-            "de": "die Dateiliste des Fensters zum Öffnen einer Datei",
-            "fr": "la liste des fichiers de la fenêtre d'ouverture d'un fichier",
-            "it": "l'elenco dei file della finestra che apre un file",
-            "ja": "ファイルを開くウィンドウのファイル一覧",
-            "zh": "打开文件窗口的文件列表",
-            "pt": "a lista de ficheiros da janela que abre um ficheiro"
-          }
-        },
-        {
           "name": "gui.rs",
           "desc": {
             "en": "the window (egui, with the gui feature): draws the state and passes on what the person does",
@@ -168,19 +155,6 @@
             "ja": "ウィンドウの画像モード（--shot）：画面なしで読み取り・検証される引数",
             "zh": "窗口的截图模式（--shot）：无需屏幕即可读取和检查其参数",
             "pt": "o modo de captura da janela (--shot): os seus argumentos, lidos e verificados sem ecrã"
-          }
-        },
-        {
-          "name": "viewport.rs",
-          "desc": {
-            "en": "zoom and pan of the picture, in plain numbers",
-            "es": "zoom y desplazamiento de la imagen, en números simples",
-            "de": "Zoom und Verschiebung des Bildes, in einfachen Zahlen",
-            "fr": "zoom et déplacement de l'image, en simples nombres",
-            "it": "zoom e spostamento dell'immagine, in semplici numeri",
-            "ja": "画像の拡大縮小と移動（単純な数値）",
-            "zh": "图像的缩放和平移（纯数值）",
-            "pt": "zoom e deslocamento da imagem, em números simples"
           }
         },
         {
