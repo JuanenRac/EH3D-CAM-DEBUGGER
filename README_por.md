@@ -110,16 +110,19 @@ Como as partes deste repositório se encaixam: quem o usa, o que contém e de qu
 
 ## 🔌 Interfaces
 
-A biblioteca é `eh3d_cam_debugger` (`use eh3d_cam_debugger::...`); a linha de comandos é `eh3d-camdebug`. Os comandos são estes; cada um imprime o resultado na saída padrão e comunica um erro na saída de erros com um código de saída diferente de zero. Não há acesso à rede.
+A biblioteca é `eh3d_cam_debugger` (`use eh3d_cam_debugger::...`); a linha de comandos é `eh3d-camdebug`. Os comandos são estes; cada um imprime o resultado na saída padrão e comunica um erro na saída de erros com um código de saída diferente de zero. Nada passa pela rede, a não ser que se peça o modo servidor (ver Configuração).
 
 ```text
 eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
 eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
 eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep
 eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job, or with --save the ones of that file kept in the project
+eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server and what it answers
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
+eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
-         --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json
+         --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json  --config FILE  --to-server
+removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)
 ```
 
 ## ⚙️ Configuração
@@ -177,13 +180,19 @@ EH3D-CAM-DEBUGGER/
 │   ├── lang.rs                                  as palavras da janela nos oito idiomas
 │   ├── shot.rs                                  o modo de captura da janela (--shot): os seus argumentos, lidos e verificados sem ecrã
 │   ├── window.rs                                o estado da janela sem ecrã: programa, definições, movimentos e passos
-│   └── words.rs                                 os achados nas oito línguas
+│   ├── words.rs                                 os achados nas oito línguas
+│   └── server.rs                                o modo servidor: o resultado do programa guardado no servidor EH3D como artefacto
 ├── tests/
 │   ├── debugger.rs                              testes da biblioteca e da linha de comandos
 │   ├── reading.rs                               testes de leitura de ficheiros: o limite de tamanho, texto que não é UTF-8, avisos por código
 │   ├── readme.rs                                testes que executam o que o README e os scripts run prometem
 │   ├── window_cli.rs                            testes de que uma compilação sem a funcionalidade gui continua a ser só linha de comandos
-│   └── reqs.rs                                  testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente
+│   ├── reqs.rs                                  testes do registo de requisitos
+│   ├── behaviour.rs                             testes do depurador no limite exato de cada regra: achados, arcos, tempos
+│   ├── machine_twin.rs                          testes contra um gémeo da máquina que executa o programa como um controlador
+│   ├── more.rs                                  mais testes: os tempos dos movimentos, a máquina recusada e os arcos
+│   ├── program_checks.rs                        testes do avanço de mergulho, do fim de um programa, do resumo e de `check --json`
+│   └── removal_job.rs                           testes de `removal` e das fixações guardadas num projeto `.eh3d`
 ├── examples/
 │   └── sample.nc                                um exemplo para experimentar o programa
 ├── docs/
@@ -192,7 +201,8 @@ EH3D-CAM-DEBUGGER/
 │   ├── REQUIREMENTS.md                          o registo de requisitos: estado, evidência e teste de cada um
 │   ├── SCOPE.md                                 para que serve, o que não fará e o que nunca decide
 │   ├── STATUS.md                                o que existe, o que falta e o que continua em aberto
-│   └── structure.json                           dados da imagem de Estrutura
+│   ├── structure.json                           dados da imagem de Estrutura
+│   └── THIRD_PARTY_NOTICES                      os avisos de terceiros: os crates com que o programa é compilado e as suas licenças
 ├── tools/                                       verificação da CI e do README e ferramentas de imagens
 ├── images/                                      banner e as imagens de Arquitetura e Estrutura do repositório
 ├── .github/                                     fluxos de CI e de publicação, modelos de issues e pull requests
@@ -242,6 +252,7 @@ O README e os textos existem em inglês, espanhol, francês, italiano, alemão, 
 * [Ainda não](docs/NOT_YET.md): boas ideias que ficam fora desta versão.
 * [Regras para alterar o repositório](AGENTS.md): as regras para quem altera o repositório.
 * [Dados de arquitetura e estrutura](docs/architecture.json): os dados a partir dos quais as duas imagens são desenhadas.
+* [Avisos de terceiros](docs/THIRD_PARTY_NOTICES): os crates com que o programa é compilado, as suas licenças e os seus avisos de direitos de autor.
 
 ## 🤝 Contribuir e comunidade
 

@@ -110,16 +110,19 @@ EH3D-CAM-DEBUGGER は EH3D Fabrication Suite のプログラムの一つです�
 
 ## 🔌 インターフェース
 
-ライブラリは `eh3d_cam_debugger`（`use eh3d_cam_debugger::...`）、コマンドラインは `eh3d-camdebug` です。コマンドは次のとおりで、結果は標準出力に表示され、エラーは標準エラー出力に 0 以外の終了コードで報告されます。ネットワークアクセスはありません。
+ライブラリは `eh3d_cam_debugger`（`use eh3d_cam_debugger::...`）、コマンドラインは `eh3d-camdebug` です。コマンドは次のとおりで、結果は標準出力に表示され、エラーは標準エラー出力に 0 以外の終了コードで報告されます。サーバーモードを指定しない限り、ネットワークは使いません（「設定」の項を参照）。
 
 ```text
 eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
 eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
 eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep
 eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job, or with --save the ones of that file kept in the project
+eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server and what it answers
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
+eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
-         --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json
+         --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json  --config FILE  --to-server
+removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)
 ```
 
 ## ⚙️ 設定
@@ -177,13 +180,19 @@ EH3D-CAM-DEBUGGER/
 │   ├── lang.rs                                  ウィンドウの文言（8言語）
 │   ├── shot.rs                                  ウィンドウの画像モード（--shot）：画面なしで読み取り・検証される引数
 │   ├── window.rs                                画面なしのウィンドウの状態：プログラム、設定、移動、ステップ
-│   └── words.rs                                 8 言語で伝える検出結果
+│   ├── words.rs                                 8 言語で伝える検出結果
+│   └── server.rs                                サーバーモード：プログラムの結果を成果物として EH3D サーバーに保存する
 ├── tests/
 │   ├── debugger.rs                              ライブラリとコマンドラインのテスト
 │   ├── reading.rs                               ファイル読み込みのテスト：サイズ上限、UTF-8以外のテキスト、コード別の通知
 │   ├── readme.rs                                READMEとrunスクリプトが約束する内容を実行するテスト
 │   ├── window_cli.rs                            gui 機能なしのビルドがコマンドラインのままであることのテスト
-│   └── reqs.rs                                  要件一覧のテスト：各要件は実在するテストと整合する状態を示す
+│   ├── reqs.rs                                  要件レジスターのテスト
+│   ├── behaviour.rs                             各規則の境界でのデバッガーのテスト：検出事項、円弧、時間
+│   ├── machine_twin.rs                          コントローラーのようにプログラムを実行するマシンのツインに対するテスト
+│   ├── more.rs                                  追加のテスト：移動の時間、拒否されるマシン、円弧
+│   ├── program_checks.rs                        突っ込み送り、プログラムの終わり方、要約、`check --json` のテスト
+│   └── removal_job.rs                           `removal` と `.eh3d` プロジェクトに保存したクランプのテスト
 ├── examples/
 │   └── sample.nc                                試すためのサンプル
 ├── docs/
@@ -192,7 +201,8 @@ EH3D-CAM-DEBUGGER/
 │   ├── REQUIREMENTS.md                          要件の一覧：それぞれの状態、証拠、テスト
 │   ├── SCOPE.md                                 目的、行わないこと、決して判断しないこと
 │   ├── STATUS.md                                存在するもの、足りないもの、未決のこと
-│   └── structure.json                           構成図のデータ
+│   ├── structure.json                           構成図のデータ
+│   └── THIRD_PARTY_NOTICES                      サードパーティの通知：プログラムのビルドに使うクレートとそのライセンス
 ├── tools/                                       CI と README のチェック、図のツール
 ├── images/                                      バナーとアーキテクチャ・リポジトリ構成の図
 ├── .github/                                     CI とリリースのワークフロー、Issue と PR のテンプレート
@@ -242,6 +252,7 @@ README とテキストは、英語、スペイン語、フランス語、イタ�
 * [まだ対象外](docs/NOT_YET.md)： このバージョンに含めなかった良いアイデア。
 * [リポジトリ変更の規則](AGENTS.md)： リポジトリを変更する人のための規則。
 * [アーキテクチャと構成のデータ](docs/architecture.json)：2 枚の図を描くためのデータ。
+* [サードパーティの通知](docs/THIRD_PARTY_NOTICES)：プログラムのビルドに使うクレート、そのライセンスと著作権表示。
 
 ## 🤝 コントリビュートとコミュニティ
 
