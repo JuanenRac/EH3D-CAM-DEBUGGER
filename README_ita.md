@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-camdebug`) con 256 test eseguiti su un computer: calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti. Ha una finestra (compilata con `--features gui`) che apre un programma G-code, ne disegna il percorso in 2D, scorre i movimenti passo passo con una tabella delle righe e mostra allarmi e avvisi, ma la finestra non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
+**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-camdebug`) con 260 test eseguiti su un computer: calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti. Ha una finestra (compilata con `--features gui`) che apre un programma G-code, ne disegna il percorso in 2D, scorre i movimenti passo passo con una tabella delle righe e mostra allarmi e avvisi, ma la finestra non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versione | `0.1.4` |
 | Maturità | Funzionale |
-| Test | 256 |
+| Test | 260 |
 | Stack tecnologico | Rust |
 | Su hardware reale | Non provato: nulla di questo ha girato su una macchina |
 
@@ -52,7 +52,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 |---|---|---|
 | Nucleo | 🟡 | calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti; provato su un computer con input normali e danneggiati, non con una raccolta di file reali. |
 | Riga di comando | 🟡 | `eh3d-camdebug` esegue le stesse funzioni della libreria e stampa il risultato; ogni errore torna come messaggio e codice di uscita diverso da zero. |
-| Test | 🟡 | 256 test passano (`cargo test`), con casi normali, casi limite e input danneggiati. Includono una simulazione a seme fisso di una macchina che esegue il programma e viene confrontata con il debugger, con guasti iniettati e ripristino. |
+| Test | 🟡 | 260 test passano (`cargo test`), con casi normali, casi limite e input danneggiati. Includono una simulazione a seme fisso di una macchina che esegue il programma e viene confrontata con il debugger, con guasti iniettati e ripristino. |
 | Sicurezza | 🟡 | Rust sicuro e semplice (`forbid(unsafe_code)`): nulla va in panico con i file ricevuti e un valore errato è un errore con il suo motivo; nessuna revisione indipendente. |
 | Finestra | 🟠 | Scritta (egui, `--features gui`): aprire o trascinare un programma, vederne il percorso in 2D, scorrere i movimenti passo passo o riprodurli, una tabella dei movimenti, allarmi e avvisi, le impostazioni della macchina e i limiti; la sua logica è testata, ma non è ancora stata compilata né vista su uno schermo. |
 | Hardware reale | 🔴 | Non provato: nulla di questo è stato eseguito su una macchina. |
@@ -97,6 +97,7 @@ Come si incastrano le parti di questo repository: chi lo usa, cosa contiene e da
 * **Nessun codice unsafe:** `#![forbid(unsafe_code)]` nella libreria e nel programma.
 * **Un avanzamento mancante è segnalato una volta e si legge il modo laser:** ogni movimento senza avanzamento dà una sola segnalazione (`--ignore feed-missing` la mette a tacere) e `--laser` legge `M3` o `M4` con `S0` come laser spento.
 * **Un limite di avanzamento in affondo, come finisce il programma, un riepilogo e `--json`:** `--max-plunge MM_MIN` segnala un affondo (un movimento di taglio che scende almeno quanto avanza) più veloce del limite, `--end-z Z` segnala quando il programma finisce con l'utensile sotto Z (sul suo ultimo movimento) e `--require-end` segnala quando non finisce con `M2` o `M30`; nulla di tutto ciò viene controllato se non richiesto. `check` stampa inoltre l'estensione di tutto ciò che si è mosso, quanti movimenti rapidi, tagli rettilinei e archi ci sono, gli utensili che il programma seleziona e l'intervallo dei suoi avanzamenti di taglio, e `check --json` stampa tutto questo, i tempi e ogni rilievo come un unico oggetto JSON per altri programmi, con lo stesso codice di uscita. La finestra non accetta ancora questi tre limiti. Provato solo su un computer.
+* **Il diametro della fresa, per i bloccaggi:** `--tool-diameter MM` (0 di default, da 0 a 1000) allarga ogni bloccaggio del raggio della fresa su ogni lato prima di provarvi contro un movimento, così si trova una fresa che sfiora un bloccaggio a lato del suo asse; con 0 si prova solo l'asse dell'utensile, come prima. Anche gli angoli sono allargati, quindi può essere segnalata una fresa che passa un angolo un po' più lontano del suo raggio. La finestra non lo prende ancora. Provato solo su un computer.
 
 ## 🔒 Sicurezza e protezione
 
@@ -121,7 +122,7 @@ eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server and 
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
 eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
-         --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json  --config FILE  --to-server
+         --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --tool-diameter MM  --json  --config FILE  --to-server
 removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)
 ```
 
@@ -147,7 +148,7 @@ Per fare un'immagine della finestra senza aprirla a mano, eseguila con `--shot F
 
 ## 🧪 Test
 
-La suite ha 256 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
+La suite ha 260 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilazione e rilascio
 

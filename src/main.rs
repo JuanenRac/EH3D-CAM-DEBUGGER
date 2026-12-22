@@ -37,6 +37,7 @@ Options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300, used wh
          --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --laser (M3 or M4 with S0 is not burning)  --clamp X0,Y0,X1,Y1,HEIGHT (as many as needed)
          --max-plunge MM_MIN (warn of a plunge, a cut that goes down at least as far as it goes along, faster than that)  --end-z Z (warn when the program ends with the tool below Z)
          --require-end (warn when the program does not end with M2 or M30)
+         --tool-diameter MM (0, the axis of the tool alone: widens every clamp by the radius of the cutter, from 0 to 1000)
          --project PROJECT.eh3d (the clamps kept in the project join the ones of --clamp)
 removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids (rapids and moves with the spindle off carve too)  --part-z Z (a flat part at that height)  --tolerance MM (0.01)
          --strict (every warning is an alert too: exit code 1 for a cut with the spindle off, for one)
@@ -143,6 +144,13 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
                     return Err("--max-plunge must be more than 0".into());
                 }
                 l.max_plunge_mm_min = Some(v);
+            }
+            "--tool-diameter" => {
+                let v = nums(&value()?, 1, "--tool-diameter")?[0];
+                if !(0.0..=1000.0).contains(&v) {
+                    return Err("--tool-diameter must be from 0 to 1000 mm".into());
+                }
+                l.tool_diameter_mm = v;
             }
             "--end-z" => l.end_z = Some(nums(&value()?, 1, "--end-z")?[0]),
             "--ignore" => l.ignore_codes.extend(ignored_codes(&value()?)?),

@@ -8,8 +8,8 @@
 
 use eh3d_cam_debugger::browse::{matches_extension, size_text, Browser};
 use eh3d_cam_debugger::checks::{
-    check, check_json, has_alerts, json_string, point_at, strict, summary, Clamp, Finding, Level,
-    Limits,
+    check, check_json, has_alerts, json_string, point_at, strict, summary, widened, Clamp, Finding,
+    Level, Limits,
 };
 use eh3d_cam_debugger::lang::{fill, Lang, Msg};
 use eh3d_cam_debugger::server::{
@@ -510,6 +510,70 @@ fn a_clamp_is_cleared_at_its_exact_height_and_beside_it_and_with_its_corners_in_
     };
     let over = trace_of(vec![cut(1, (0.0, 15.0), (30.0, 15.0), 2.0)]);
     assert_eq!(check(&over, &swapped).len(), 1);
+}
+
+#[test]
+fn a_cutter_that_grazes_a_clamp_beside_its_axis_is_found_only_when_its_diameter_is_given() {
+    // the axis passes 2 mm beyond the clamp (its edge is at y 20, the cut is at y 22)
+    let t = trace_of(vec![cut(4, (0.0, 22.0), (30.0, 22.0), 2.0)]);
+    let point = Limits {
+        clamps: vec![clamp()],
+        ..Limits::default()
+    };
+    assert_eq!(point.tool_diameter_mm, 0.0);
+    assert!(check(&t, &point).is_empty());
+    let narrow = Limits {
+        tool_diameter_mm: 3.9,
+        ..point.clone()
+    };
+    assert!(check(&t, &narrow).is_empty());
+    let wide = Limits {
+        tool_diameter_mm: 6.0,
+        ..point
+    };
+    let f = check(&t, &wide);
+    assert_eq!(f.len(), 1);
+    assert_eq!((f[0].line, f[0].level), (4, Level::Alert));
+    assert_eq!(
+        f[0].message,
+        "the head passes over the clamp 1 at (7.00, 22.00) with Z below its height 5.00"
+    );
+}
+
+#[test]
+fn a_wide_cutter_still_clears_a_clamp_at_its_height_and_a_far_one() {
+    let wide = Limits {
+        clamps: vec![clamp()],
+        tool_diameter_mm: 6.0,
+        ..Limits::default()
+    };
+    let at_height = trace_of(vec![cut(1, (0.0, 22.0), (30.0, 22.0), 5.0)]);
+    assert!(check(&at_height, &wide).is_empty());
+    let far = trace_of(vec![cut(1, (0.0, 30.0), (30.0, 30.0), 2.0)]);
+    assert!(check(&far, &wide).is_empty());
+}
+
+#[test]
+fn a_clamp_is_widened_by_the_radius_on_every_side_and_a_bad_diameter_widens_nothing() {
+    let swapped = Clamp {
+        x0: 20.0,
+        y0: 20.0,
+        x1: 10.0,
+        y1: 10.0,
+        height_mm: 5.0,
+    };
+    let w = widened(&swapped, 4.0);
+    assert_eq!(
+        (w.x0, w.y0, w.x1, w.y1, w.height_mm),
+        (8.0, 8.0, 22.0, 22.0, 5.0)
+    );
+    let same = widened(&swapped, -4.0);
+    assert_eq!(
+        (same.x0, same.y0, same.x1, same.y1),
+        (10.0, 10.0, 20.0, 20.0)
+    );
+    let nan = widened(&clamp(), f64::NAN);
+    assert_eq!((nan.x0, nan.x1), (10.0, 20.0));
 }
 
 #[test]

@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **The diameter of the cutter widens the clamps (`--tool-diameter MM`, 0 by default):** a clamp is widened by the radius of the cutter on every side before a move is tested against it, so a cutter that grazes a clamp beside its axis is an alert; with 0 only the axis of the tool is tested, as before (requirement `CDBG-037`, `checks::widened`, `Limits::tool_diameter_mm`). The corners are widened too, so a pass slightly beyond the radius at a corner may be reported. With 4 tests (a graze found only with the diameter given, a clamp cleared at its height and a far one, the widening and a bad diameter, and the command line with its bad values). The window does not take it yet; no cutter was run against a real clamp.
+
 ### Changed
 
 - The README now starts with the name and e-mail of the author.

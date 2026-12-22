@@ -55,6 +55,8 @@ pub struct Limits {
     /// A program that does not end with M2 or M30 is a warning.
     pub require_end: bool,
     pub clamps: Vec<Clamp>,
+    /// The diameter of the cutter in mm: a clamp is widened by its radius on every side before a move is tested against it, so a cutter that grazes a clamp beside its axis is found. 0 (the default) tests the axis of the tool alone, as before.
+    pub tool_diameter_mm: f64,
     /// The codes of the notices of the reader that are not reported (see the codes of `eh3d_parser_gcode`).
     pub ignore_codes: Vec<String>,
 }
@@ -70,6 +72,7 @@ impl Default for Limits {
             end_z: None,
             require_end: false,
             clamps: Vec::new(),
+            tool_diameter_mm: 0.0,
             ignore_codes: Vec::new(),
         }
     }
@@ -104,6 +107,18 @@ fn segment_over_clamp(c: &Clamp, a: (f64, f64, f64), b: (f64, f64, f64)) -> Opti
     let z_at = |t: f64| a.2 + (b.2 - a.2) * t;
     (z_at(t0).min(z_at(t1)) < c.height_mm)
         .then_some((a.0 + (b.0 - a.0) * t0, a.1 + (b.1 - a.1) * t0))
+}
+
+/// The clamp widened by the radius of the cutter on every side (the corners too, so a cutter that passes a corner at a distance a little over its radius may be reported: the test errs on the side of the clamp). A diameter of 0 leaves it as it is.
+pub fn widened(c: &Clamp, tool_diameter_mm: f64) -> Clamp {
+    let r = (tool_diameter_mm / 2.0).max(0.0);
+    Clamp {
+        x0: c.x0.min(c.x1) - r,
+        y0: c.y0.min(c.y1) - r,
+        x1: c.x0.max(c.x1) + r,
+        y1: c.y0.max(c.y1) + r,
+        height_mm: c.height_mm,
+    }
 }
 
 /// The sweep of an arc: its centre, its radius and the angle it starts and ends at (negative sweep for G2). `None` for a straight move or a degenerate arc.
@@ -332,7 +347,9 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
                 let a = point_at(s, k as f64 / n as f64);
                 let b = point_at(s, (k + 1) as f64 / n as f64);
                 for (i, c) in limits.clamps.iter().enumerate() {
-                    if let Some((x, y)) = segment_over_clamp(c, a, b) {
+                    if let Some((x, y)) =
+                        segment_over_clamp(&widened(c, limits.tool_diameter_mm), a, b)
+                    {
                         out.push(Finding { line: s.line, level: Level::Alert, fact: Some(Fact::OverClamp { number: (i + 1).to_string(), x: format!("{x:.2}"), y: format!("{y:.2}"), height: format!("{:.2}", c.height_mm) }), message: format!("the head passes over the clamp {} at ({x:.2}, {y:.2}) with Z below its height {:.2}", i + 1, c.height_mm) });
                         break 'segment;
                     }

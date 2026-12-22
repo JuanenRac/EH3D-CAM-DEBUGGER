@@ -706,6 +706,30 @@ fn a_warning_is_exit_code_two_and_strict_turns_it_into_one() {
 }
 
 #[test]
+fn the_tool_diameter_widens_the_clamps_on_the_command_line() {
+    // the axis of the tool passes 2 mm beside a clamp that ends at y 20
+    let f = program_file(
+        "grazes.nc",
+        "G21 G90\nG0 X0 Y22 Z10\nM3 S1000\nG1 Z2 F100\nG1 X30 F100\nG0 Z10\nM5\nM2\n",
+    );
+    let p = f.to_str().unwrap();
+    let clamp = ["--clamp", "10,10,20,20,5"];
+    let with = |extra: &[&str]| {
+        let mut a = vec!["check", p];
+        a.extend_from_slice(&clamp);
+        a.extend_from_slice(extra);
+        camdebug(&a)
+    };
+    let (c, o, _) = with(&[]);
+    assert_eq!(c, Some(0), "{o}");
+    let (c, o, _) = with(&["--tool-diameter", "0"]);
+    assert_eq!(c, Some(0), "{o}");
+    let (c, o, _) = with(&["--tool-diameter", "6"]);
+    assert_eq!(c, Some(1), "{o}");
+    assert!(o.contains("clamp 1"), "{o}");
+}
+
+#[test]
 fn bad_options_are_mistakes_that_name_the_option() {
     let f = program_file("opts.nc", "G21 G90\nG1 X1 F100\n");
     let p = f.to_str().unwrap();
@@ -713,6 +737,15 @@ fn bad_options_are_mistakes_that_name_the_option() {
         (vec!["check", p, "--table", "100"], "--table"),
         (vec!["check", p, "--table", "100,abc"], "--table"),
         (vec!["check", p, "--clamp", "1,2,3,4"], "--clamp"),
+        (vec!["check", p, "--tool-diameter", "-1"], "--tool-diameter"),
+        (
+            vec!["check", p, "--tool-diameter", "1001"],
+            "--tool-diameter",
+        ),
+        (
+            vec!["check", p, "--tool-diameter", "wide"],
+            "--tool-diameter",
+        ),
         (vec!["check", p, "--dialect", "fanuc"], "fanuc"),
         (vec!["check", p, "--accel", "0"], "accel_mm_s2"),
         (vec!["check", p, "--feed", "-5"], "default_feed_mm_min"),
