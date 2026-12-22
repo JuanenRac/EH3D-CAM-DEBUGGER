@@ -748,7 +748,7 @@ dependencies = [
 
 [[package]]
 name = "eh3d-cam-debugger"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "eframe",
  "eh3d-gui-kit",

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.5] - Cutter diameter in the clamp check and a threat model
+
 ### Added
 
 - **A threat model** (`docs/THREAT_MODEL.md`, linked from the README files in the eight languages and listed in the Repository Structure): what the program protects (the honesty of its report, since it only reads), what it does not trust, the entry points (the program with its size limit, a program with nothing to check, the checks, the clamps, the removal of material, the window and the picture mode, the project and the link to the server), the controls that stand and what stays open, among it that a report with no findings is not a safe program and that nothing was compared with a real machine.
