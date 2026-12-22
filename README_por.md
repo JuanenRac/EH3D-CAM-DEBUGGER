@@ -202,6 +202,7 @@ EH3D-CAM-DEBUGGER/
 │   ├── REQUIREMENTS.md                          o registo de requisitos: estado, evidência e teste de cada um
 │   ├── SCOPE.md                                 para que serve, o que não fará e o que nunca decide
 │   ├── STATUS.md                                o que existe, o que falta e o que continua em aberto
+│   ├── THREAT_MODEL.md                          o modelo de ameaças: o que se protege e em que não se confia
 │   ├── structure.json                           dados da imagem de Estrutura
 │   └── THIRD_PARTY_NOTICES                      os avisos de terceiros: os crates com que o programa é compilado e as suas licenças
 ├── tools/                                       verificação da CI e do README e ferramentas de imagens
@@ -250,6 +251,7 @@ O README e os textos existem em inglês, espanhol, francês, italiano, alemão, 
 * [Âmbito](docs/SCOPE.md): para que serve o programa, o que não fará e o que nunca decide.
 * [Requisitos](docs/REQUIREMENTS.md): o registo das capacidades, o estado de cada uma e o teste que a mostra.
 * [Estado](docs/STATUS.md): o que existe, o que falta e o que continua em aberto.
+* [Modelo de ameaças](docs/THREAT_MODEL.md): o que o programa protege, em que não confia e o que fica em aberto.
 * [Ainda não](docs/NOT_YET.md): boas ideias que ficam fora desta versão.
 * [Regras para alterar o repositório](AGENTS.md): as regras para quem altera o repositório.
 * [Dados de arquitetura e estrutura](docs/architecture.json): os dados a partir dos quais as duas imagens são desenhadas.
