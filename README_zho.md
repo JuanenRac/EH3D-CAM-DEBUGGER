@@ -54,7 +54,7 @@ GPL-3.0-or-later - see LICENSE
 | 命令行 | 🟡 | `eh3d-camdebug` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
 | 测试 | 🟡 | 260 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对运行程序并与调试器对照的机器的固定种子模拟，含注入故障与恢复。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
-| 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入程序、以 2D 查看路径、逐步或连续播放每次移动、移动表、警报和警告、机器设置和范围；其逻辑已测试，但尚未构建，也尚未在屏幕上看过。 |
+| 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入程序、以 2D 查看路径、逐步或连续播放每次移动、移动表、警报和警告、机器设置和范围；其逻辑已测试，但尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
 | 文档 | 🟡 | 八种语言的 README、更新日志，以及由 `docs/` 绘制的两张图。 |
 
@@ -128,7 +128,7 @@ removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z
 
 ## ⚙️ 配置
 
-目前还没有配置文件：用户的选择通过命令行参数给出（见接口），每个默认值都写在命令的帮助中（`eh3d-camdebug help`）。固定的限制是代码中的具名常量，并有测试覆盖。
+用户的选择通过命令行参数给出（见接口）；唯一的设置文件是 `--config FILE` 指定的文件（与服务器的连接和 `inconclusive_exit_zero`），每个默认值都写在命令的帮助中（`eh3d-camdebug help`）。固定的限制是代码中的具名常量，并有测试覆盖。
 
 **服务器模式。** `check --to-server` 无论输出的是文本还是 JSON，都会把检查的 JSON 报告（发现项、时间和计数）作为工件保存到 EH3D 服务器，`steps --to-server` 则保存移动列表，供套件中的其他程序在那里找到。 连接使用套件统一的客户端（EH3D-COMMON 的 `eh3d-serverclient`），其键写在设置文件中：`server_address`（`host:port`，为空表示关闭）、`server_token`（只写，从不显示）、`server_machine`、`server_timeout_s`（1 到 120，默认 15）、`server_retries`（0 到 5，默认 2）、`server_mdns`（默认 `off`）和 `server_max_answer_mib`（1 到 256，默认 8）。服务器的拒绝会按其代码以系统语言说明。`eh3d-camdebug server status --config FILE` 显示设置（令牌显示为 `***`）和服务器的回答。没有地址就不会发送任何内容，本地工作也从不依赖服务器。
 
@@ -154,7 +154,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 版本号位于 `Cargo.toml` 和 `eh3d.project.json`；每个版本在 [CHANGELOG.md](CHANGELOG.md) 中都有条目。`build.bat` / `build.sh` 构建程序，`test.bat` / `test.sh` 运行测试，`run.bat` / `run.sh` 用示例运行。版本发布在 GitHub 上。
 
-**下载：** 本仓库的每个版本都会发布适用于各系统的现成程序：Windows（64 位和 32 位）、Linux（64 位）以及 macOS（Apple 芯片和 Intel）。每个软件包（`cam-debugger-<版本>-<系统>.zip` 或 `.tar.gz`）包含程序、许可证、本 README、更新日志、图标和示例文件，并附带其 `.sha256` 文件；该版本还在 `SHA256SUMS` 和 `build-manifest.json` 中列出所有文件。目前尚未发布任何版本。
+**下载：** 本仓库的每个版本都会发布适用于各系统的现成程序：Windows（64 位和 32 位）、Linux（64 位）以及 macOS（Apple 芯片和 Intel）。每个软件包（`cam-debugger-<版本>-<系统>.zip` 或 `.tar.gz`）包含程序、许可证、本 README、更新日志、图标和示例文件，并附带其 `.sha256` 文件；该版本还在 `eh3d-release.json` 中列出所有文件及其 SHA-256。
 
 **已签名且可校验：** 版本中的软件包使用 EH3D 的发布密钥签名，每个软件包旁边都会发布其 `.sig` 文件（OpenSSH 签名，命名空间 `eh3d-release`）。运行下载的文件之前请先校验：比较其 SHA-256（`sha256sum -c cam-debugger-<版本>-<系统>.tar.gz.sha256`，Windows 上用 `Get-FileHash`），并用 `ssh-keygen -Y verify -f allowed_signers -I eh3d-release -n eh3d-release -s <软件包>.sig < <软件包>` 验证签名，其中 `allowed_signers` 含有一行 `eh3d-release <密钥类型> <EH3D 发布公钥>`。
 
