@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Releases carry a `SHA256SUMS` file with the SHA-256 of every file; the README files say so.
+
 ### Fixed
 
 - The documentation matches the code and the releases: releases are published and list their files in `eh3d-release.json`, the window is built by the release workflow, and the settings file of `--config` is named in the Configuration section.
