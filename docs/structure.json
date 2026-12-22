@@ -182,6 +182,19 @@
             "zh": "以八种语言说明发现项",
             "pt": "os achados nas oito línguas"
           }
+        },
+        {
+          "name": "server.rs",
+          "desc": {
+            "en": "the server mode: the result of the program kept on the EH3D server as an artifact",
+            "es": "el modo servidor: el resultado del programa guardado en el servidor EH3D como artefacto",
+            "de": "der Servermodus: das Ergebnis des Programms wird als Artefakt auf dem EH3D-Server abgelegt",
+            "fr": "le mode serveur : le résultat du programme conservé sur le serveur EH3D comme artefact",
+            "it": "la modalità server: il risultato del programma conservato sul server EH3D come artefatto",
+            "ja": "サーバーモード：プログラムの結果を成果物として EH3D サーバーに保存する",
+            "zh": "服务器模式：把程序的结果作为产物保存到 EH3D 服务器",
+            "pt": "o modo servidor: o resultado do programa guardado no servidor EH3D como artefacto"
+          }
         }
       ]
     },
@@ -245,14 +258,79 @@
         {
           "name": "reqs.rs",
           "desc": {
-            "en": "tests of the register of requirements: each names a test that exists and a state that agrees",
-            "es": "pruebas del registro de requisitos: cada uno nombra una prueba que existe y un estado coherente",
-            "de": "Tests des Anforderungsregisters: jede nennt einen vorhandenen Test und einen passenden Stand",
-            "fr": "tests du registre des exigences : chacune nomme un test existant et un état cohérent",
-            "it": "test del registro dei requisiti: ognuno nomina un test esistente e uno stato coerente",
-            "ja": "要件一覧のテスト：各要件は実在するテストと整合する状態を示す",
-            "zh": "需求登记表的测试：每项都指明存在的测试和一致的状态",
-            "pt": "testes do registo de requisitos: cada um nomeia um teste que existe e um estado coerente"
+            "en": "tests of the register of requirements",
+            "es": "pruebas del registro de requisitos",
+            "de": "Tests des Anforderungsregisters",
+            "fr": "tests du registre des exigences",
+            "it": "test del registro dei requisiti",
+            "ja": "要件レジスターのテスト",
+            "zh": "需求登记册的测试",
+            "pt": "testes do registo de requisitos"
+          }
+        },
+        {
+          "name": "behaviour.rs",
+          "desc": {
+            "en": "tests of the debugger at the exact edge of each rule: findings, arcs, times",
+            "es": "pruebas del depurador en el borde exacto de cada regla: hallazgos, arcos, tiempos",
+            "de": "Tests des Debuggers an der genauen Grenze jeder Regel: Befunde, Bögen, Zeiten",
+            "fr": "tests du débogueur au bord exact de chaque règle : constats, arcs, temps",
+            "it": "test del debugger al limite esatto di ogni regola: rilievi, archi, tempi",
+            "ja": "各規則の境界でのデバッガーのテスト：検出事項、円弧、時間",
+            "zh": "调试器在每条规则边界处的测试：发现、圆弧、时间",
+            "pt": "testes do depurador no limite exato de cada regra: achados, arcos, tempos"
+          }
+        },
+        {
+          "name": "machine_twin.rs",
+          "desc": {
+            "en": "tests against a twin of the machine that runs the program like a controller",
+            "es": "pruebas contra un gemelo de la máquina que ejecuta el programa como un controlador",
+            "de": "Tests gegen einen Zwilling der Maschine, der das Programm wie eine Steuerung ausführt",
+            "fr": "tests contre un jumeau de la machine qui exécute le programme comme un contrôleur",
+            "it": "test contro un gemello della macchina che esegue il programma come un controllore",
+            "ja": "コントローラーのようにプログラムを実行するマシンのツインに対するテスト",
+            "zh": "对像控制器一样运行程序的机器孪生体的测试",
+            "pt": "testes contra um gémeo da máquina que executa o programa como um controlador"
+          }
+        },
+        {
+          "name": "more.rs",
+          "desc": {
+            "en": "more tests: the times of the moves, the machine that is refused and the arcs",
+            "es": "más pruebas: los tiempos de los movimientos, la máquina rechazada y los arcos",
+            "de": "weitere Tests: die Zeiten der Bewegungen, die abgelehnte Maschine und die Bögen",
+            "fr": "autres tests : les temps des mouvements, la machine refusée et les arcs",
+            "it": "altri test: i tempi dei movimenti, la macchina rifiutata e gli archi",
+            "ja": "追加のテスト：移動の時間、拒否されるマシン、円弧",
+            "zh": "更多测试：移动时间、被拒绝的机器和圆弧",
+            "pt": "mais testes: os tempos dos movimentos, a máquina recusada e os arcos"
+          }
+        },
+        {
+          "name": "program_checks.rs",
+          "desc": {
+            "en": "tests of the plunge feed, how a program ends, the summary and `check --json`",
+            "es": "pruebas del avance de penetración, el final de un programa, el resumen y `check --json`",
+            "de": "Tests des Eintauchvorschubs, des Programmendes, der Zusammenfassung und von `check --json`",
+            "fr": "tests de l'avance de plongée, de la fin d'un programme, du résumé et de `check --json`",
+            "it": "test dell'avanzamento di tuffo, della fine di un programma, del riepilogo e di `check --json`",
+            "ja": "突っ込み送り、プログラムの終わり方、要約、`check --json` のテスト",
+            "zh": "下刀进给、程序结束方式、摘要和 `check --json` 的测试",
+            "pt": "testes do avanço de mergulho, do fim de um programa, do resumo e de `check --json`"
+          }
+        },
+        {
+          "name": "removal_job.rs",
+          "desc": {
+            "en": "tests of `removal` and of the clamps kept in a `.eh3d` project",
+            "es": "pruebas de `removal` y de las sujeciones guardadas en un proyecto `.eh3d`",
+            "de": "Tests von `removal` und der in einem `.eh3d`-Projekt gespeicherten Spannmittel",
+            "fr": "tests de `removal` et des brides gardées dans un projet `.eh3d`",
+            "it": "test di `removal` e dei fissaggi conservati in un progetto `.eh3d`",
+            "ja": "`removal` と `.eh3d` プロジェクトに保存したクランプのテスト",
+            "zh": "`removal` 以及保存在 `.eh3d` 项目中的夹具的测试",
+            "pt": "testes de `removal` e das fixações guardadas num projeto `.eh3d`"
           }
         }
       ]
@@ -358,6 +436,19 @@
             "ja": "構成図のデータ",
             "zh": "结构图数据",
             "pt": "dados da imagem de Estrutura"
+          }
+        },
+        {
+          "name": "THIRD_PARTY_NOTICES",
+          "desc": {
+            "en": "the third-party notices: the crates the program is built with and their licences",
+            "es": "los avisos de terceros: las bibliotecas con las que se compila el programa y sus licencias",
+            "de": "die Hinweise zu Drittanbietern: die Crates, mit denen das Programm gebaut wird, und ihre Lizenzen",
+            "fr": "les mentions des tiers : les crates avec lesquelles le programme est construit et leurs licences",
+            "it": "gli avvisi di terze parti: i crate con cui è costruito il programma e le loro licenze",
+            "ja": "サードパーティの通知：プログラムのビルドに使うクレートとそのライセンス",
+            "zh": "第三方声明：构建程序所用的 crate 及其许可证",
+            "pt": "os avisos de terceiros: os crates com que o programa é compilado e as suas licenças"
           }
         }
       ]

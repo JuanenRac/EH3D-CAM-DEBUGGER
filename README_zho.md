@@ -110,16 +110,19 @@ EH3D-CAM-DEBUGGER 是 EH3D Fabrication Suite 的一个程序。它以库和命�
 
 ## 🔌 接口
 
-库为 `eh3d_cam_debugger`（`use eh3d_cam_debugger::...`），命令行为 `eh3d-camdebug`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。没有网络访问。
+库为 `eh3d_cam_debugger`（`use eh3d_cam_debugger::...`），命令行为 `eh3d-camdebug`。命令如下；每个命令把结果打印到标准输出，把错误以非零退出码报告到标准错误。除非要求使用服务器模式（见“配置”一节），否则不会使用网络。
 
 ```text
 eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
 eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
 eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep
 eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job, or with --save the ones of that file kept in the project
+eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server and what it answers
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
+eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
-         --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json
+         --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --json  --config FILE  --to-server
+removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)
 ```
 
 ## ⚙️ 配置
@@ -177,13 +180,19 @@ EH3D-CAM-DEBUGGER/
 │   ├── lang.rs                                  窗口的文字（八种语言）
 │   ├── shot.rs                                  窗口的截图模式（--shot）：无需屏幕即可读取和检查其参数
 │   ├── window.rs                                不需要屏幕的窗口状态：程序、设置、移动和步骤
-│   └── words.rs                                 以八种语言说明发现项
+│   ├── words.rs                                 以八种语言说明发现项
+│   └── server.rs                                服务器模式：把程序的结果作为产物保存到 EH3D 服务器
 ├── tests/
 │   ├── debugger.rs                              库和命令行的测试
 │   ├── reading.rs                               文件读取测试：大小限制、非 UTF-8 文本、按代码的提示
 │   ├── readme.rs                                运行 README 和 run 脚本所承诺内容的测试
 │   ├── window_cli.rs                            测试没有 gui 特性的构建仍然只是命令行
-│   └── reqs.rs                                  需求登记表的测试：每项都指明存在的测试和一致的状态
+│   ├── reqs.rs                                  需求登记册的测试
+│   ├── behaviour.rs                             调试器在每条规则边界处的测试：发现、圆弧、时间
+│   ├── machine_twin.rs                          对像控制器一样运行程序的机器孪生体的测试
+│   ├── more.rs                                  更多测试：移动时间、被拒绝的机器和圆弧
+│   ├── program_checks.rs                        下刀进给、程序结束方式、摘要和 `check --json` 的测试
+│   └── removal_job.rs                           `removal` 以及保存在 `.eh3d` 项目中的夹具的测试
 ├── examples/
 │   └── sample.nc                                试用的示例
 ├── docs/
@@ -192,7 +201,8 @@ EH3D-CAM-DEBUGGER/
 │   ├── REQUIREMENTS.md                          需求登记表：每项的状态、证据和测试
 │   ├── SCOPE.md                                 用途、不做什么以及永远不由它决定的事
 │   ├── STATUS.md                                已有的、缺少的和仍未决定的
-│   └── structure.json                           结构图数据
+│   ├── structure.json                           结构图数据
+│   └── THIRD_PARTY_NOTICES                      第三方声明：构建程序所用的 crate 及其许可证
 ├── tools/                                       CI 和 README 检查及绘图工具
 ├── images/                                      横幅图以及架构和仓库结构图片
 ├── .github/                                     CI 与发布工作流、Issue 和 PR 模板
@@ -242,6 +252,7 @@ README 和文本提供英语、西班牙语、法语、意大利语、德语、�
 * [暂不包含](docs/NOT_YET.md)： 本版本暂不包含的好想法。
 * [修改仓库的规则](AGENTS.md)： 修改本仓库的人需要遵守的规则。
 * [架构与结构数据](docs/architecture.json)：绘制两张图所用的数据。
+* [第三方声明](docs/THIRD_PARTY_NOTICES)：构建程序所用的 crate、它们的许可证和版权声明。
 
 ## 🤝 参与贡献与社区
 
