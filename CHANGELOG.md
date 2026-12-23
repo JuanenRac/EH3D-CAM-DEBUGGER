@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.6] - Current shared libraries and checksum list
+
 - The workflows build against EH3D-COMMON v0.5.0 and EH3D-CORE-LIBS v0.2.0, which bring the new limits of the shared readers.
 - Releases carry a `SHA256SUMS` file with the SHA-256 of every file; the README files say so.
 
