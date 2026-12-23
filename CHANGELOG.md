@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.7] - Tool diameter in the window and collision report of material removal
+
 ### Added
 
 - **The window takes the diameter of the cutter** (a setting of the limits, 0 by default, 0 to 1000 mm, in the eight languages) and draws around each clamp the zone the axis of the tool must stay out of (requirement `CDBG-038`).
