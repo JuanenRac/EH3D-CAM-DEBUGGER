@@ -49,6 +49,8 @@ pub enum Msg {
     MaxFeed,
     Ignore,
     Clamps,
+    ToolDiameter,
+    ClampsLoaded,
     First,
     Previous,
     Next,
@@ -86,7 +88,7 @@ pub enum Msg {
 }
 
 impl Msg {
-    pub const ALL: [Msg; 73] = [
+    pub const ALL: [Msg; 75] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -126,6 +128,8 @@ impl Msg {
         Msg::MaxFeed,
         Msg::Ignore,
         Msg::Clamps,
+        Msg::ToolDiameter,
+        Msg::ClampsLoaded,
         Msg::First,
         Msg::Previous,
         Msg::Next,
@@ -517,6 +521,26 @@ impl Msg {
                 "クランプ（1 行に 1 つ）：X0,Y0,X1,Y1,高さ",
                 "夹具，每行一个：X0,Y0,X1,Y1,高度",
                 "Fixações, uma por linha: X0,Y0,X1,Y1,ALTURA",
+            ],
+            Msg::ToolDiameter => [
+                "Diameter of the cutter, mm (widens the clamps)",
+                "Diámetro de la herramienta, mm (ensancha las sujeciones)",
+                "Fräserdurchmesser, mm (verbreitert die Spannmittel)",
+                "Diamètre de l'outil, mm (élargit les brides)",
+                "Diametro dell'utensile, mm (allarga le staffe)",
+                "工具の直径（mm、クランプの範囲を広げます）",
+                "刀具直径，mm（扩大夹具范围）",
+                "Diâmetro da ferramenta, mm (alarga as fixações)",
+            ],
+            Msg::ClampsLoaded => [
+                "Clamps of the project added: {0}",
+                "Sujeciones del proyecto añadidas: {0}",
+                "Aus dem Projekt übernommene Spannmittel: {0}",
+                "Brides du projet ajoutées : {0}",
+                "Staffe del progetto aggiunte: {0}",
+                "プロジェクトから追加したクランプ：{0}",
+                "已添加项目中的夹具：{0}",
+                "Fixações do projeto acrescentadas: {0}",
             ],
             Msg::First => [
                 "First",

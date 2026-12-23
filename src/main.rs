@@ -8,7 +8,7 @@
 #![forbid(unsafe_code)]
 
 use eh3d_cam_debugger::checks::{
-    add_dialect_hint, add_left_on, add_nothing_checked, check, check_json, has_alerts,
+    add_dialect_hint, add_left_on, add_nothing_checked, check, check_json, collisions, has_alerts,
     inconclusive_exit_zero, only_nothing_checked, parse_program, strict, summary, Clamp, Finding,
     Level, Limits,
 };
@@ -39,9 +39,10 @@ Options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300, used wh
          --require-end (warn when the program does not end with M2 or M30)
          --tool-diameter MM (0, the axis of the tool alone: widens every clamp by the radius of the cutter, from 0 to 1000)
          --project PROJECT.eh3d (the clamps kept in the project join the ones of --clamp)
-removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids (rapids and moves with the spindle off carve too)  --part-z Z (a flat part at that height)  --tolerance MM (0.01)
+removal: --clamp and --project are tested too (a move that hits one is listed, exit code 1; the cutter of --tool is used unless --tool-diameter says another)
+         --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids (rapids and moves with the spindle off carve too)  --part-z Z (a flat part at that height)  --tolerance MM (0.01)
          --strict (every warning is an alert too: exit code 1 for a cut with the spindle off, for one)
-         --json (check prints one JSON object, with the findings, instead of the text; the exit code is the same)
+         --json (check and removal print one JSON object instead of the text; the exit code is the same)
          --ignore CODE[,CODE] (leave out the notices of the reader with those codes, for example line-too-long)  --max-bytes N (the largest file, 268435456 by default)
          --config FILE (the keys of the link to the EH3D server, and inconclusive_exit_zero = yes, which ends with 0 a check whose only finding is that the program has no move; the other lines of the file are left alone)  --to-server (keep the JSON report of check, or the text of steps, on the EH3D server as an artifact; needs --config with server_address and server_token and is refused before any work when they are missing)
 The time is an upper bound: every move is counted from rest to rest.";
@@ -596,9 +597,41 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             let Some(job) = removal else {
                 return Err(Fail::Usage("removal needs --stock and --tool".into()));
             };
-            let result = eh3d_cam_debugger::job::run(&trace, &job).map_err(Fail::Failed)?;
-            print!("{}", eh3d_cam_debugger::job::text(&result));
-            Ok(eh3d_cam_debugger::job::exit_code(&result))
+            use eh3d_cam_debugger::job as removal_job;
+            let result = removal_job::run(&trace, &job).map_err(Fail::Failed)?;
+            // the clamps are tested with the cutter of the removal, unless --tool-diameter says another
+            let diameter = if limits.tool_diameter_mm > 0.0 {
+                limits.tool_diameter_mm
+            } else {
+                job.cutter.diameter_mm
+            };
+            let clamps = removal_job::ClampReport {
+                clamps: limits.clamps.len(),
+                tool_diameter_mm: diameter,
+                collisions: collisions(&trace, &limits.clamps, diameter),
+            };
+            let (report, format, name) = if json {
+                let report = removal_job::report_json(&result, &clamps) + "\n";
+                (report, "application/json", "removal.json")
+            } else {
+                let report = removal_job::text(&result) + &removal_job::clamp_text(&clamps);
+                (report, "text/plain", "removal.txt")
+            };
+            print!("{report}");
+            if let Some(link) = &link {
+                keep(
+                    link,
+                    &format!("{}.{name}", file_name_of(&file)),
+                    format,
+                    report.as_bytes(),
+                    &[
+                        ("command", "removal"),
+                        ("program", file_name_of(&file).as_str()),
+                        ("dialect", dialect_name.as_str()),
+                    ],
+                )?;
+            }
+            Ok(removal_job::report_exit_code(&result, &clamps, strict_mode))
         }
         other => Err(Fail::Usage(format!("{other}: unknown command (see help)"))),
     }

@@ -1421,3 +1421,81 @@ fn a_template_is_filled_by_place_and_the_sentences_differ_between_languages() {
     let total: usize = Msg::ALL.iter().map(|m| differs(*m)).sum();
     assert!(total > Msg::ALL.len() * 3, "{total}");
 }
+
+#[test]
+fn a_move_that_hits_two_clamps_is_reported_for_each_of_them() {
+    let trace = eh3d_parser_gcode::interpret(&eh3d_parser_gcode::parse(
+        "G21 G90\nM3 S1000\nG0 Z2\nG0 X0 Y0\nG1 X40 F200\nG0 Z10\nM2\n",
+        eh3d_parser_gcode::Dialect::Grbl,
+    ));
+    let at = |x0: f64| Clamp {
+        x0,
+        y0: -1.0,
+        x1: x0 + 2.0,
+        y1: 1.0,
+        height_mm: 5.0,
+    };
+    let clamps = vec![at(10.0), at(30.0), at(100.0)];
+    let found = eh3d_cam_debugger::checks::collisions(&trace, &clamps, 0.0);
+    let told: Vec<(usize, usize, bool)> =
+        found.iter().map(|h| (h.line, h.clamp, h.rapid)).collect();
+    assert_eq!(told, [(5, 1, false), (5, 2, false)]);
+    let limits = Limits {
+        clamps,
+        ..Limits::default()
+    };
+    let findings = check(&trace, &limits);
+    assert_eq!(
+        findings
+            .iter()
+            .filter(|f| f.message.contains("over the clamp"))
+            .count(),
+        2
+    );
+    // boxes on top of each other are reported up to the limit of a move
+    let many = vec![at(10.0); 50];
+    let capped = eh3d_cam_debugger::checks::collisions(&trace, &many, 0.0);
+    assert_eq!(capped.len(), eh3d_cam_debugger::checks::MAX_HITS_PER_MOVE);
+}
+
+#[test]
+fn a_wider_cutter_never_loses_a_collision() {
+    // boxes and moves drawn from a fixed seed
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % 1000) as f64 / 10.0
+    };
+    for _ in 0..200 {
+        let text = format!(
+            "G21 G90\nM3 S1\nG0 Z{}\nG0 X{} Y{}\nG1 X{} Y{} F100\nM2\n",
+            next() / 10.0,
+            next(),
+            next(),
+            next(),
+            next()
+        );
+        let trace = eh3d_parser_gcode::interpret(&eh3d_parser_gcode::parse(
+            &text,
+            eh3d_parser_gcode::Dialect::Grbl,
+        ));
+        let (x, y) = (next(), next());
+        let clamps = [Clamp {
+            x0: x,
+            y0: y,
+            x1: x + 5.0,
+            y1: y + 5.0,
+            height_mm: 5.0,
+        }];
+        let lines = |d: f64| -> Vec<usize> {
+            eh3d_cam_debugger::checks::collisions(&trace, &clamps, d)
+                .iter()
+                .map(|h| h.line)
+                .collect()
+        };
+        let (thin, wide) = (lines(1.0), lines(8.0));
+        assert!(thin.iter().all(|l| wide.contains(l)), "{text}{clamps:?}");
+    }
+}

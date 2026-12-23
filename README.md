@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-camdebug`) with 260 tests that run on a computer: works out the time of a G-code program and finds rapid moves into the material, moves outside the table, cuts with the spindle off and heads over clamps. It has a window (built with `--features gui`) that opens a G-code program, draws its path in 2D, goes through the moves step by step with a table of the lines and shows the alerts and warnings, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
+**Honesty check - what actually runs today:** a Rust library and a command line program (`eh3d-camdebug`) with 267 tests that run on a computer: works out the time of a G-code program and finds rapid moves into the material, moves outside the table, cuts with the spindle off and heads over clamps. It has a window (built with `--features gui`) that opens a G-code program, draws its path in 2D, goes through the moves step by step with a table of the lines and shows the alerts and warnings, but the window has not been looked at on a screen yet; it has not been tried on a machine and it has not been checked against a collection of real files.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.1.6` |
 | Maturity | Functional |
-| Tests | 260 |
+| Tests | 267 |
 | Stack | Rust |
 | On real hardware | Not tried: nothing here has run on a machine |
 
@@ -52,16 +52,16 @@ Each line is one part of this repository and the light says how far it is today.
 |---|---|---|
 | Core | 🟡 | works out the time of a G-code program and finds rapid moves into the material, moves outside the table, cuts with the spindle off and heads over clamps; tested on a computer with normal and damaged input, not with a collection of real files. |
 | Command line | 🟡 | `eh3d-camdebug` runs the same functions as the library and prints the result; every error comes back as a message and a non-zero exit code. |
-| Tests | 🟡 | 260 tests pass (`cargo test`), with normal cases, edge cases and damaged input. They include a seeded simulation of a machine that runs the program and is held against the debugger with injected faults and recovery. |
+| Tests | 🟡 | 267 tests pass (`cargo test`), with normal cases, edge cases and damaged input. They include a seeded simulation of a machine that runs the program and is held against the debugger with injected faults and recovery. |
 | Security | 🟡 | Plain safe Rust (`forbid(unsafe_code)`): nothing panics on the files it is given and a bad value is an error with its reason; no independent review. |
-| Window | 🟠 | Written (egui, `--features gui`): open or drop a program, see its path in 2D, go through the moves step by step or play them, a table of the moves, the alerts and warnings, the settings of the machine and the limits; its logic is tested, but it has not been looked at on a screen yet. |
+| Window | 🟠 | Written (egui, `--features gui`): open or drop a program, see its path in 2D, go through the moves step by step or play them, a table of the moves, the alerts and warnings, the settings of the machine and the limits, the diameter of the cutter and the clamps of a project; its logic is tested, but it has not been looked at on a screen yet. |
 | Real hardware | 🔴 | Not tried: nothing here has been run on a machine. |
 | Documentation | 🟡 | README in eight languages, the changelog and the two pictures drawn from `docs/`. |
 
 ## 🎯 Overview
 
 * **The time** (`src/timeline.rs`): every move is a trapezoid of speed from rest to rest with the acceleration and the rapid speed of the machine; the arcs are measured along the arc, a cut with no feed uses a default one, and the total is split in cutting and rapid. It is an upper bound for the moves: a real controller does not stop between moves. The waits of `G4` (`P` in seconds, or in milliseconds in Marlin with `S` in seconds) are not moves and are added apart.
-* **The removal of material** (`src/removal.rs`): the stock is a grid of cells that each hold the height of the material left, and every cutting move of the program carves it with the flat, ball or V shape of the cutter (a model of two dimensions and a half: no undercut and no shank). The result is compared with a part on the same grid and tells what is left to cut and what was cut too deep. The grid, the points of the paths and the work are bounded, and a program that needs more is refused. It has no window or 3D view yet and it has not been compared with a real cut. The command `removal` works it out for a flat part, and the clamps of a job can be kept in a project (`src/job.rs`, `src/eh3dfile.rs`).
+* **The removal of material** (`src/removal.rs`): the stock is a grid of cells that each hold the height of the material left, and every cutting move of the program carves it with the flat, ball or V shape of the cutter (a model of two dimensions and a half: no undercut and no shank). The result is compared with a part on the same grid and tells what is left to cut and what was cut too deep. The grid, the points of the paths and the work are bounded, and a program that needs more is refused. It has no 3D view yet (the window does not show it) and it has not been compared with a real cut. The command `removal` works it out for a flat part, and the clamps of a job can be kept in a project (`src/job.rs`, `src/eh3dfile.rs`).
 * **The alerts** (`src/checks.rs`): a rapid move (G0) into the material or sideways below the surface, a move outside the table, a Z below the lowest one of the machine, and a head that passes over a clamp below its height are alerts (exit code 1); a cut with the spindle off, a cut with no feed and a feed above a limit are warnings. A straight move is tested exactly against each clamp, so a clamp thinner than any step is still found. A program with no move gives the checks nothing to look at: it is not `no findings` but a warning that the check is inconclusive (exit code 3; 1 with `--strict`). `inconclusive_exit_zero = yes` in the file of `--config` ends such a check with 0, and the output still says it.
 * **A spindle or a laser left on:** a program that ends with it on and no `M5`, `M2` or `M30` is a warning (an alert with `--laser`); with `--laser`, a wait (`G4`) or a pause (`M0`, `M1`) at constant power (`M3`) is an alert.
 * **What the reader could not understand** (cutter compensation, canned cycles, a damaged line) comes up as an alert with its line, so a program that was misread is never reported as clean.
@@ -97,7 +97,8 @@ How the parts of this repository fit together: who uses it, what it holds and wh
 * **No unsafe code:** `#![forbid(unsafe_code)]` in the library and the program.
 * **A missing feed is told once, and the laser mode is read:** each move without a feed gives one finding (`--ignore feed-missing` silences it), and `--laser` reads `M3` or `M4` with `S0` as the laser being off.
 * **A plunge feed limit, how the program ends, a summary and `--json`:** `--max-plunge MM_MIN` warns of a plunge (a cutting move that goes down at least as far as it goes along) faster than the limit, `--end-z Z` warns when the program ends with the tool below Z (on its last move) and `--require-end` warns when it does not end with `M2` or `M30`; none of them is checked unless it is asked for. `check` also prints the extent of everything that moved, how many rapid moves, straight cuts and arcs there are, the tools the program selects and the range of its cutting feeds, and `check --json` prints all of it, the times and every finding as one JSON object for other programs, with the same exit code. The window does not take these three limits yet. Tested on a computer only.
-* **The diameter of the cutter, for the clamps:** `--tool-diameter MM` (0 by default, 0 to 1000) widens every clamp by the radius of the cutter on every side before a move is tested against it, so a cutter that grazes a clamp beside its axis is found; with 0 only the axis of the tool is tested, as before. The corners are widened too, so a cutter that passes a corner a little farther than its radius may be reported. The window does not take it yet. Tested on a computer only.
+* **The diameter of the cutter, for the clamps:** `--tool-diameter MM` (0 by default, 0 to 1000) widens every clamp by the radius of the cutter on every side before a move is tested against it, so a cutter that grazes a clamp beside its axis is found; with 0 only the axis of the tool is tested, as before. The corners are widened too, so a cutter that passes a corner a little farther than its radius may be reported. The window has it as a setting, draws the widened zone around each clamp, and a `.eh3d` project opened or dropped on it adds the clamps it keeps. Tested on a computer only.
+* **Collisions with the clamps, and the report of a removal:** every clamp a move hits is reported, not only the first (at most 8 for one move). `removal` tests the clamps of `--clamp` and `--project` with the cutter of `--tool` (or `--tool-diameter`): each move that hits one is listed, as a cut or a rapid, and the exit code is 1; `removal --json` prints the material, the comparison and the collisions as one JSON object, `--strict` makes material left an alert and `--to-server` keeps the report. Tested on a computer only.
 
 ## 🔒 Security & Safety
 
@@ -123,7 +124,7 @@ eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gu
 eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --tool-diameter MM  --json  --config FILE  --to-server
-removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)
+removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)  --clamp  --project  --tool-diameter MM  --json  --strict
 ```
 
 ## ⚙️ Configuration
@@ -148,7 +149,7 @@ To take a picture of the window without opening it by hand, run it with `--shot 
 
 ## 🧪 Testing
 
-The suite has 260 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
+The suite has 267 tests (`cargo test`, run on Windows and Linux in the CI). They check the normal cases, the edge cases and damaged input: empty files, garbage and cut files never panic. The CI also runs `cargo fmt --check`, `cargo clippy` with warnings as errors and `python -I tools/ci_validate.py`.
 
 ## 🏗️ Build & Release
 
@@ -225,7 +226,7 @@ EH3D-CAM-DEBUGGER/
 
 * The window has not been looked at on a screen yet; it shows the path from above (no 3D view). The window tells the findings in its language; the command line and the report keep them in English.
 * It has not been tried on a machine nor with a collection of real files, and it has had no independent review.
-* There is no 3D simulation or removal of material yet, and the clamps are boxes you describe by hand.
+* There is no 3D simulation yet (the removal of material is a heightfield, with no view), and the clamps are boxes you describe by hand.
 
 **Next**
 

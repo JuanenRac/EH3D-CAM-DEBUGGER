@@ -7,6 +7,7 @@
 //! `crate::removal` and the result told as text. The part is a flat one at a given height (the board of a pocket or of a facing), which is what a command line can say; a part of any
 //! shape is the work of the window and of the project, not of this module. The 3D view of the window is not here: only the numbers.
 
+use crate::checks::{json_number, Collision};
 use crate::removal::{Comparison, Cutter, Shape, Stock, StockSpec};
 use eh3d_parser_gcode::Trace;
 
@@ -131,6 +132,99 @@ pub fn text(r: &RemovalResult) -> String {
         }
     }
     out
+}
+
+/// The most collisions the text of a report lists one by one; the count and the JSON report have them all.
+pub const MAX_LISTED: usize = 50;
+
+/// What the report says about the clamps: how many there are, how wide the cutter was taken to be and the moves that hit one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClampReport {
+    pub clamps: usize,
+    pub tool_diameter_mm: f64,
+    pub collisions: Vec<Collision>,
+}
+
+/// The part of the text about the clamps; empty when no clamp was given.
+pub fn clamp_text(c: &ClampReport) -> String {
+    if c.clamps == 0 {
+        return String::new();
+    }
+    let mut out = format!(
+        "{} clamp(s), tested with a cutter of {} mm: {} collision(s)\n",
+        c.clamps,
+        c.tool_diameter_mm,
+        c.collisions.len()
+    );
+    for hit in c.collisions.iter().take(MAX_LISTED) {
+        out.push_str(&format!(
+            "ALERT   line {}: the {} hits the clamp {} at ({:.2}, {:.2}) below its height {:.2}\n",
+            hit.line,
+            if hit.rapid { "rapid move" } else { "cut" },
+            hit.clamp,
+            hit.x,
+            hit.y,
+            hit.height_mm
+        ));
+    }
+    if c.collisions.len() > MAX_LISTED {
+        out.push_str(&format!(
+            "and {} more (--json lists them all)\n",
+            c.collisions.len() - MAX_LISTED
+        ));
+    }
+    out
+}
+
+/// The report of a removal as one JSON object; `comparison` is `null` with no part.
+pub fn report_json(r: &RemovalResult, c: &ClampReport) -> String {
+    let comparison = match &r.comparison {
+        None => "null".to_string(),
+        Some(p) => format!(
+            "{{\"left_mm3\":{},\"cells_left\":{},\"overcut_mm3\":{},\"cells_overcut\":{},\"worst_overcut_mm\":{}}}",
+            json_number(p.left_mm3),
+            p.cells_left,
+            json_number(p.overcut_mm3),
+            p.cells_overcut,
+            json_number(p.worst_overcut_mm)
+        ),
+    };
+    let hits: Vec<String> = c
+        .collisions
+        .iter()
+        .map(|h| {
+            format!(
+                "{{\"line\":{},\"clamp\":{},\"x\":{},\"y\":{},\"height_mm\":{},\"rapid\":{}}}",
+                h.line,
+                h.clamp,
+                json_number(h.x),
+                json_number(h.y),
+                json_number(h.height_mm),
+                h.rapid
+            )
+        })
+        .collect();
+    format!(
+        "{{\"moves\":{},\"cells\":[{},{}],\"removed_mm3\":{},\"lowest_mm\":{},\"comparison\":{},\"clamps\":{},\"tool_diameter_mm\":{},\"collisions\":[{}]}}",
+        r.moves,
+        r.cells.0,
+        r.cells.1,
+        json_number(r.removed_mm3),
+        json_number(r.lowest_mm),
+        comparison,
+        c.clamps,
+        json_number(c.tool_diameter_mm),
+        hits.join(",")
+    )
+}
+
+/// The exit code of a run with its clamps: 1 with a collision, else the one of the comparison; `strict` makes its warning (3) an alert.
+pub fn report_exit_code(r: &RemovalResult, c: &ClampReport, strict: bool) -> u8 {
+    match exit_code(r) {
+        _ if !c.collisions.is_empty() => 1,
+        3 if strict => 1,
+        code => code,
+    }
 }
 
 /// The exit code of a removal: 1 when something was cut below the part, 3 (a warning) when material is left above it, 0 otherwise (and with no part nothing can be said, so 0).

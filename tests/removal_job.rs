@@ -301,3 +301,89 @@ fn the_clamps_of_the_project_join_the_check_and_the_commands_keep_them() {
     let (_, out, _) = cli(&["clamps", p]);
     assert!(out.contains("10,10,20,20,5"), "{out}");
 }
+
+/// A cut at Z -1 along X 10 to 20 at Y 10, a clamp that it crosses and one 1.5 mm beside it.
+const CROSSED: &str = "14,9,16,11,5";
+const BESIDE: &str = "14,11.5,16,13,5";
+
+#[test]
+fn the_removal_tests_the_clamps_with_its_own_cutter() {
+    let dir = scratch("clamp_report");
+    let program = dir.join("line.nc");
+    std::fs::write(&program, PROGRAM).unwrap();
+    let f = program.to_str().unwrap();
+    let base = ["removal", f, "--stock", "0,0,30,30,0,-5"];
+    let run_with = |more: &[&str]| cli(&[&base[..], more].concat());
+    // with no clamp the report says nothing about them
+    let (code, out, _) = run_with(&["--tool", "2"]);
+    assert_eq!(code, Some(0));
+    assert!(!out.contains("clamp"), "{out}");
+    let (code, out, _) = run_with(&["--tool", "2", "--clamp", CROSSED]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("1 collision(s)"), "{out}");
+    assert!(out.contains("line 6: the cut hits the clamp 1"), "{out}");
+    // a cutter of 2 mm clears the clamp beside it and one of 4 mm does not
+    let (code, out, _) = run_with(&["--tool", "2", "--clamp", BESIDE]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("0 collision(s)"), "{out}");
+    let (code, out, _) = run_with(&["--tool", "4", "--clamp", BESIDE]);
+    assert_eq!(code, Some(1), "{out}");
+    // --tool-diameter says another cutter for the clamps
+    let (code, out, _) = run_with(&["--tool", "2", "--clamp", BESIDE, "--tool-diameter", "4"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
+#[test]
+fn the_removal_report_is_one_json_object_with_the_collisions() {
+    let dir = scratch("json_report");
+    let program = dir.join("line.nc");
+    std::fs::write(&program, PROGRAM).unwrap();
+    let f = program.to_str().unwrap();
+    let base = [
+        "removal",
+        f,
+        "--stock",
+        "0,0,30,30,0,-5",
+        "--tool",
+        "2",
+        "--json",
+    ];
+    let (code, out, _) = cli(&base);
+    assert_eq!(code, Some(0), "{out}");
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert!(out.starts_with("{\"moves\":"), "{out}");
+    assert!(out.contains("\"comparison\":null,\"clamps\":0"), "{out}");
+    assert!(out.trim_end().ends_with("\"collisions\":[]}"), "{out}");
+    let more = ["--part-z", "-1", "--clamp", CROSSED];
+    let (code, out, _) = cli(&[&base[..], &more[..]].concat());
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("\"comparison\":{\"left_mm3\":"), "{out}");
+    assert!(
+        out.contains("\"collisions\":[{\"line\":6,\"clamp\":1,"),
+        "{out}"
+    );
+    assert!(out.contains("\"rapid\":false}"), "{out}");
+}
+
+#[test]
+fn strict_makes_material_left_an_alert_of_the_removal() {
+    let dir = scratch("strict_removal");
+    let program = dir.join("line.nc");
+    std::fs::write(&program, PROGRAM).unwrap();
+    let f = program.to_str().unwrap();
+    // a part 2 mm deep: the cut of 1 mm leaves material and cuts nothing below it
+    let base = [
+        "removal",
+        f,
+        "--stock",
+        "0,0,30,30,0,-5",
+        "--tool",
+        "2",
+        "--part-z",
+        "-2",
+    ];
+    let (code, out, _) = cli(&base);
+    assert_eq!(code, Some(3), "{out}");
+    let (code, out, _) = cli(&[&base[..], &["--strict"][..]].concat());
+    assert_eq!(code, Some(1), "{out}");
+}

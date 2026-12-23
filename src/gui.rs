@@ -7,7 +7,7 @@
 //! decided there, in code that is tested.
 
 use crate::browse::{self, Browser};
-use crate::checks::Level;
+use crate::checks::{widened, Level};
 use crate::lang::{fill, Lang, Msg};
 use crate::shot::{ShotRequest, ShotTheme, PATIENCE_FRAMES};
 use crate::timeline::format_time;
@@ -64,7 +64,7 @@ impl App {
         let mut win = Window::new(lang);
         let mut fit_pending = false;
         if let Some(p) = initial {
-            fit_pending = win.open_program(&p);
+            fit_pending = win.open_dropped(&p);
         }
         App {
             win,
@@ -83,7 +83,8 @@ impl App {
 
     /// Opens the window of files: the list of programs to open.
     fn ask(&mut self) {
-        let extensions: &[&'static str] = &["nc", "ngc", "gcode", "gc", "tap", "cnc", "txt"];
+        let extensions: &[&'static str] =
+            &["nc", "ngc", "gcode", "gc", "tap", "cnc", "txt", "eh3d"];
         self.dialog = Some(Dialog {
             browser: Browser::new(self.folder(), extensions),
         });
@@ -502,6 +503,17 @@ impl App {
                 Color32::from_rgba_unmultiplied(0xff, 0x54, 0x70, 60),
             );
             painter.rect_stroke(r, 0.0, Stroke::new(1.2, CLAMP), egui::StrokeKind::Inside);
+            // the zone the axis of the tool must stay out of, when the cutter has a diameter
+            if a.limits.tool_diameter_mm > 0.0 {
+                let z = widened(c, a.limits.tool_diameter_mm);
+                let zone = Rect::from_two_pos(at(z.x0, z.y0), at(z.x1, z.y1));
+                painter.rect_stroke(
+                    zone,
+                    0.0,
+                    Stroke::new(0.8, CLAMP),
+                    egui::StrokeKind::Outside,
+                );
+            }
         }
         // the path: what has been made is bright, what is to come is dim
         let current = self.win.current;
@@ -573,7 +585,7 @@ impl App {
             None => self.dialog = Some(dialog),
             Some(Outcome::Cancel) => {}
             Some(Outcome::Pick(path)) => {
-                if self.win.open_program(&path) {
+                if self.win.open_dropped(&path) {
                     self.fit_pending = true;
                     self.scroll_pending = true;
                 } else {
