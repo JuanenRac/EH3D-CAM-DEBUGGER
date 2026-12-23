@@ -6,7 +6,7 @@ EH3D-CAM-DEBUGGER is a working program on a computer: a library (`eh3d_cam_debug
 
 ## Capabilities
 
-The official state of each capability is in `REQUIREMENTS.md`. The register has 37 requirements: 27 implemented, 7 prototype, 3 planned and 0 validated. By progress: 27 done, 7 partial, 0 pending and 3 blocked. This page never states a state that `REQUIREMENTS.md` does not.
+The official state of each capability is in `REQUIREMENTS.md`. The register has 40 requirements: 28 implemented, 9 prototype, 3 planned and 0 validated. By progress: 28 done, 9 partial, 0 pending and 3 blocked. This page never states a state that `REQUIREMENTS.md` does not.
 
 ## Open questions
 

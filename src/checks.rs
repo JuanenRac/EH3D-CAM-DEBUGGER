@@ -79,6 +79,8 @@ impl Default for Limits {
 }
 
 const SAMPLE_MM: f64 = 0.5;
+/// The most clamps one move is reported to hit, so that a long program over a list of boxes on top of each other keeps a report that can be read.
+pub const MAX_HITS_PER_MOVE: usize = 8;
 const EPS: f64 = 1e-9;
 
 /// Where (x, y) the straight piece from `a` to `b` (x, y, z) enters the clamp below its height, if it does: an exact test of the
@@ -119,6 +121,67 @@ pub fn widened(c: &Clamp, tool_diameter_mm: f64) -> Clamp {
         y1: c.y0.max(c.y1) + r,
         height_mm: c.height_mm,
     }
+}
+
+/// A move that enters the zone of a clamp (the box widened by the radius of the cutter) below the height of the clamp.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Collision {
+    /// The line of the program.
+    pub line: usize,
+    /// The number of the clamp, from 1, in the order the clamps were given.
+    pub clamp: usize,
+    /// Where the axis of the tool first enters the zone below the height.
+    pub x: f64,
+    pub y: f64,
+    /// The height of the clamp.
+    pub height_mm: f64,
+    /// Whether the move is a rapid (`G0`).
+    pub rapid: bool,
+}
+
+/// The clamps one move hits, each one once, in the order of the clamps and at most [`MAX_HITS_PER_MOVE`].
+fn hits(s: &Segment, clamps: &[Clamp], tool_diameter_mm: f64) -> Vec<Collision> {
+    if clamps.is_empty() {
+        return Vec::new();
+    }
+    // a straight move is tested whole; an arc as chords no longer than the step of the sampling
+    let n = if arc_of(s).is_some() {
+        ((plan_length(s) / SAMPLE_MM).ceil() as usize).clamp(1, 20_000)
+    } else {
+        1
+    };
+    let mut out = Vec::new();
+    for (i, c) in clamps.iter().enumerate() {
+        let zone = widened(c, tool_diameter_mm);
+        let first = (0..n).find_map(|k| {
+            let a = point_at(s, k as f64 / n as f64);
+            let b = point_at(s, (k + 1) as f64 / n as f64);
+            segment_over_clamp(&zone, a, b)
+        });
+        if let Some((x, y)) = first {
+            out.push(Collision {
+                line: s.line,
+                clamp: i + 1,
+                x,
+                y,
+                height_mm: c.height_mm,
+                rapid: matches!(s.motion, Motion::Rapid),
+            });
+            if out.len() >= MAX_HITS_PER_MOVE {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Every move of the program that hits a clamp, in the order of the moves; rapids, cuts and moves with the spindle off alike.
+pub fn collisions(trace: &Trace, clamps: &[Clamp], tool_diameter_mm: f64) -> Vec<Collision> {
+    trace
+        .segments
+        .iter()
+        .flat_map(|s| hits(s, clamps, tool_diameter_mm))
+        .collect()
 }
 
 /// The sweep of an arc: its centre, its radius and the angle it starts and ends at (negative sweep for G2). `None` for a straight move or a degenerate arc.
@@ -336,25 +399,9 @@ pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
                 });
             }
         }
-        if !limits.clamps.is_empty() {
-            // a straight move is tested whole; an arc as chords no longer than the step of the sampling
-            let n = if arc_of(s).is_some() {
-                ((plan_length(s) / SAMPLE_MM).ceil() as usize).clamp(1, 20_000)
-            } else {
-                1
-            };
-            'segment: for k in 0..n {
-                let a = point_at(s, k as f64 / n as f64);
-                let b = point_at(s, (k + 1) as f64 / n as f64);
-                for (i, c) in limits.clamps.iter().enumerate() {
-                    if let Some((x, y)) =
-                        segment_over_clamp(&widened(c, limits.tool_diameter_mm), a, b)
-                    {
-                        out.push(Finding { line: s.line, level: Level::Alert, fact: Some(Fact::OverClamp { number: (i + 1).to_string(), x: format!("{x:.2}"), y: format!("{y:.2}"), height: format!("{:.2}", c.height_mm) }), message: format!("the head passes over the clamp {} at ({x:.2}, {y:.2}) with Z below its height {:.2}", i + 1, c.height_mm) });
-                        break 'segment;
-                    }
-                }
-            }
+        for hit in hits(s, &limits.clamps, limits.tool_diameter_mm) {
+            let (x, y) = (hit.x, hit.y);
+            out.push(Finding { line: s.line, level: Level::Alert, fact: Some(Fact::OverClamp { number: hit.clamp.to_string(), x: format!("{x:.2}"), y: format!("{y:.2}"), height: format!("{:.2}", hit.height_mm) }), message: format!("the head passes over the clamp {} at ({x:.2}, {y:.2}) with Z below its height {:.2}", hit.clamp, hit.height_mm) });
         }
     }
     // how the program ends: where the tool is left and whether the program is closed
@@ -642,7 +689,7 @@ pub fn json_string(s: &str) -> String {
     out
 }
 
-fn json_number(v: f64) -> String {
+pub(crate) fn json_number(v: f64) -> String {
     if v.is_finite() {
         format!("{v}")
     } else {

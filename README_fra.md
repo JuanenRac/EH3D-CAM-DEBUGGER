@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-camdebug`) avec 260 tests exécutés sur un ordinateur : calcule le temps d'un programme G-code et trouve les mouvements rapides dans la matière, les mouvements hors de la table, les coupes broche arrêtée et les têtes au-dessus de pinces. Il a une fenêtre (compilée avec `--features gui`) qui ouvre un programme G-code, dessine son trajet en 2D, parcourt les mouvements pas à pas avec un tableau des lignes et montre les alertes et avertissements, mais la fenêtre n'a pas encore été vue sur un écran ; n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
+**Vérification d'honnêteté - ce qui fonctionne aujourd'hui :** une bibliothèque Rust et un programme en ligne de commande (`eh3d-camdebug`) avec 267 tests exécutés sur un ordinateur : calcule le temps d'un programme G-code et trouve les mouvements rapides dans la matière, les mouvements hors de la table, les coupes broche arrêtée et les têtes au-dessus de pinces. Il a une fenêtre (compilée avec `--features gui`) qui ouvre un programme G-code, dessine son trajet en 2D, parcourt les mouvements pas à pas avec un tableau des lignes et montre les alertes et avertissements, mais la fenêtre n'a pas encore été vue sur un écran ; n'a pas été essayé sur une machine et n'a pas été vérifié sur une collection de fichiers réels.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.1.6` |
 | Maturité | Fonctionnel |
-| Tests | 260 |
+| Tests | 267 |
 | Pile technique | Rust |
 | Sur du matériel réel | Non essayé : rien ici n'a fonctionné sur une machine |
 
@@ -52,16 +52,16 @@ Chaque ligne est une partie de ce dépôt et le feu dit où elle en est aujourd'
 |---|---|---|
 | Cœur | 🟡 | calcule le temps d'un programme G-code et trouve les mouvements rapides dans la matière, les mouvements hors de la table, les coupes broche arrêtée et les têtes au-dessus de pinces ; testé sur un ordinateur avec des entrées normales et abîmées, pas avec une collection de fichiers réels. |
 | Ligne de commande | 🟡 | `eh3d-camdebug` exécute les mêmes fonctions que la bibliothèque et affiche le résultat ; chaque erreur revient sous forme de message et de code de sortie non nul. |
-| Tests | 🟡 | 260 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées. Elles incluent une simulation à graine fixe de une machine qui exécute le programme et que l'on confronte au débogueur, avec pannes injectées et reprise. |
+| Tests | 🟡 | 267 tests passent (`cargo test`), avec des cas normaux, des cas limites et des entrées abîmées. Elles incluent une simulation à graine fixe de une machine qui exécute le programme et que l'on confronte au débogueur, avec pannes injectées et reprise. |
 | Sécurité | 🟡 | Rust sûr et simple (`forbid(unsafe_code)`) : rien ne panique sur les fichiers reçus et une mauvaise valeur est une erreur avec sa raison ; pas de revue indépendante. |
-| Fenêtre | 🟠 | Écrite (egui, `--features gui`) : ouvrir ou déposer un programme, voir son trajet en 2D, parcourir les mouvements pas à pas ou les lire, un tableau des mouvements, les alertes et avertissements, les réglages de la machine et les limites ; sa logique est testée, mais elle n'a pas encore été vue sur un écran. |
+| Fenêtre | 🟠 | Écrite (egui, `--features gui`) : ouvrir ou déposer un programme, voir son trajet en 2D, parcourir les mouvements pas à pas ou les lire, un tableau des mouvements, les alertes et avertissements, les réglages de la machine et les limites, le diamètre de la fraise et les brides d'un projet ; sa logique est testée, mais elle n'a pas encore été vue sur un écran. |
 | Matériel réel | 🔴 | Non essayé : rien ici n'a été exécuté sur une machine. |
 | Documentation | 🟡 | README en huit langues, le journal des modifications et les deux images dessinées depuis `docs/`. |
 
 ## 🎯 Présentation
 
 * **Le temps** (`src/timeline.rs`) : chaque mouvement est un trapèze de vitesse de l'arrêt à l'arrêt avec l'accélération et la vitesse rapide de la machine ; les arcs sont mesurés le long de l'arc, une coupe sans avance en utilise une par défaut et le total se partage en coupe et rapide. C'est une borne supérieure : un vrai contrôleur ne s'arrête pas entre les mouvements. Les attentes de `G4` (`P` en secondes, en millisecondes dans Marlin avec `S` en secondes) ne sont pas des déplacements et sont ajoutées à part.
-* **L'enlèvement de matière** (`src/removal.rs`) : le brut est une grille de cellules qui gardent chacune la hauteur de la matière restante, et chaque mouvement de coupe du programme la taille avec la forme plate, sphérique ou en V de la fraise (un modèle de deux dimensions et demie : pas de contre-dépouille ni de queue). Le résultat est comparé à une pièce sur la même grille et dit ce qui reste à couper et ce qui a été coupé trop profond. La grille, les points des trajets et le travail sont bornés, et un programme qui en demande plus est refusé. Il n'a pas encore de fenêtre ni de vue 3D et n'a pas été comparé à une coupe réelle. La commande `removal` le calcule pour une pièce plane, et les brides d'un travail peuvent être gardées dans un projet (`src/job.rs`, `src/eh3dfile.rs`).
+* **L'enlèvement de matière** (`src/removal.rs`) : le brut est une grille de cellules qui gardent chacune la hauteur de la matière restante, et chaque mouvement de coupe du programme la taille avec la forme plate, sphérique ou en V de la fraise (un modèle de deux dimensions et demie : pas de contre-dépouille ni de queue). Le résultat est comparé à une pièce sur la même grille et dit ce qui reste à couper et ce qui a été coupé trop profond. La grille, les points des trajets et le travail sont bornés, et un programme qui en demande plus est refusé. Il n'a pas encore de vue 3D (la fenêtre ne le montre pas) et n'a pas été comparé à une coupe réelle. La commande `removal` le calcule pour une pièce plane, et les brides d'un travail peuvent être gardées dans un projet (`src/job.rs`, `src/eh3dfile.rs`).
 * **Les alertes** (`src/checks.rs`) : un mouvement rapide (G0) dans la matière ou de côté sous la surface, un mouvement hors de la table, un Z sous le plus bas de la machine et une tête qui passe au-dessus d'une pince sous sa hauteur sont des alertes (code de sortie 1) ; une coupe broche arrêtée, une coupe sans avance et une avance au-dessus d'une limite sont des avertissements. Un déplacement droit est testé exactement contre chaque bride, de sorte qu'une bride plus fine que n'importe quel pas est quand même trouvée. Un programme sans déplacement ne donne rien à vérifier : ce n'est pas `no findings` mais un avertissement indiquant que la vérification est non concluante (code de sortie 3 ; 1 avec `--strict`). `inconclusive_exit_zero = yes` dans le fichier de `--config` termine une telle vérification avec 0, et la sortie le dit toujours.
 * **Broche ou laser laissé allumé :** un programme qui se termine ainsi, sans `M5`, `M2` ni `M30`, est un avertissement (une alerte avec `--laser`) ; avec `--laser`, une attente (`G4`) ou une pause (`M0`, `M1`) à puissance constante (`M3`) est une alerte.
 * **Ce que le lecteur n'a pas compris** (compensation de rayon, cycles fixes, une ligne abîmée) apparaît comme une alerte avec sa ligne, si bien qu'un programme mal lu n'est jamais déclaré propre.
@@ -97,7 +97,8 @@ Comment les parties de ce dépôt s'articulent : qui l'utilise, ce qu'il contien
 * **Pas de code unsafe :** `#![forbid(unsafe_code)]` dans la bibliothèque et le programme.
 * **Une avance manquante est signalée une fois, et le mode laser est lu :** chaque déplacement sans avance donne un seul constat (`--ignore feed-missing` le fait taire), et `--laser` lit `M3` ou `M4` avec `S0` comme un laser éteint.
 * **Une limite d'avance de plongée, la fin du programme, un résumé et `--json` :** `--max-plunge MM_MIN` signale une plongée (un mouvement de coupe qui descend au moins autant qu'il avance) plus rapide que la limite, `--end-z Z` signale que le programme se termine avec l'outil sous Z (sur son dernier mouvement) et `--require-end` signale qu'il ne se termine pas par `M2` ou `M30` ; rien de cela n'est vérifié sans être demandé. `check` affiche aussi l'étendue de tout ce qui a bougé, le nombre de déplacements rapides, de coupes droites et d'arcs, les outils que le programme sélectionne et la plage de ses avances de coupe, et `check --json` affiche tout cela, les temps et chaque constat sous la forme d'un seul objet JSON pour d'autres programmes, avec le même code de sortie. La fenêtre ne prend pas encore ces trois limites. Testé uniquement sur un ordinateur.
-* **Le diamètre de la fraise, pour les brides :** `--tool-diameter MM` (0 par défaut, de 0 à 1000) élargit chaque bride du rayon de la fraise de tous les côtés avant d'y comparer un mouvement, de sorte qu'une fraise qui frôle une bride à côté de son axe est trouvée ; avec 0 seul l'axe de l'outil est testé, comme avant. Les coins sont élargis aussi, donc une fraise qui passe un coin un peu plus loin que son rayon peut être signalée. La fenêtre ne le prend pas encore. Testé sur un ordinateur seulement.
+* **Le diamètre de la fraise, pour les brides :** `--tool-diameter MM` (0 par défaut, de 0 à 1000) élargit chaque bride du rayon de la fraise de tous les côtés avant d'y comparer un mouvement, de sorte qu'une fraise qui frôle une bride à côté de son axe est trouvée ; avec 0 seul l'axe de l'outil est testé, comme avant. Les coins sont élargis aussi, donc une fraise qui passe un coin un peu plus loin que son rayon peut être signalée. La fenêtre l'a comme réglage, dessine la zone élargie autour de chaque bride, et un projet `.eh3d` ouvert ou déposé sur elle ajoute les brides qu'il garde. Testé sur un ordinateur seulement.
+* **Collisions avec les brides, et rapport d'un enlèvement :** chaque bride touchée par un mouvement est signalée, pas seulement la première (au plus 8 par mouvement). `removal` teste les brides de `--clamp` et `--project` avec la fraise de `--tool` (ou `--tool-diameter`) : chaque mouvement qui en touche une est listé, comme coupe ou comme rapide, et le code de sortie est 1 ; `removal --json` imprime la matière, la comparaison et les collisions en un objet JSON, `--strict` fait de la matière restante une alerte et `--to-server` garde le rapport. Testé sur un ordinateur seulement.
 
 ## 🔒 Sécurité et protection
 
@@ -123,7 +124,7 @@ eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gu
 eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --tool-diameter MM  --json  --config FILE  --to-server
-removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)
+removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)  --clamp  --project  --tool-diameter MM  --json  --strict
 ```
 
 ## ⚙️ Configuration
@@ -148,7 +149,7 @@ Pour prendre une capture de la fenêtre sans l'ouvrir à la main, lancez-la avec
 
 ## 🧪 Tests
 
-La suite compte 260 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
+La suite compte 267 tests (`cargo test`, exécutés sous Windows et Linux dans le CI). Ils vérifient les cas normaux, les cas limites et les entrées abîmées : fichiers vides, bruit et fichiers coupés ne font jamais paniquer. Le CI exécute aussi `cargo fmt --check`, `cargo clippy` avec les avertissements comme erreurs et `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilation et publication
 
@@ -225,7 +226,7 @@ EH3D-CAM-DEBUGGER/
 
 * La fenêtre n'a pas encore été vue sur un écran ; elle montre le trajet vu de dessus (pas de vue 3D). La fenêtre dit les constats dans sa langue ; la ligne de commande et le rapport les gardent en anglais.
 * Il n'a été essayé ni sur une machine ni avec une collection de fichiers réels, et n'a pas eu de revue indépendante.
-* Il n'y a pas encore de simulation 3D ni d'enlèvement de matière, et les pinces sont des boîtes décrites à la main.
+* Il n'y a pas encore de simulation 3D (l'enlèvement de matière est une carte de hauteurs, sans vue), et les pinces sont des boîtes décrites à la main.
 
 **Ensuite**
 

@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **The window takes the diameter of the cutter** (a setting of the limits, 0 by default, 0 to 1000 mm, in the eight languages) and draws around each clamp the zone the axis of the tool must stay out of (requirement `CDBG-038`).
+- **The clamps of a project in the window:** a `.eh3d` project opened or dropped on the window adds the clamps it keeps to the ones typed, once each, and the open program is checked again.
+- **The removal tests the clamps:** `removal` checks the clamps of `--clamp` and `--project` with its own cutter (or `--tool-diameter`), lists every move that hits one and ends with exit code 1 (requirement `CDBG-040`).
+- **The report of a removal:** `removal --json` prints the moves, the material removed, the comparison with the part and the collisions as one JSON object.
+
+### Changed
+
+- A move that hits several clamps is reported once for each of them, at most 8, and not only for the first one (requirement `CDBG-039`).
+
+### Fixed
+
+- `removal` no longer ignores `--clamp`, `--project`, `--json`, `--strict` and `--to-server`.
+
 ## [0.1.6] - Current shared libraries and checksum list
 
 - The workflows build against EH3D-COMMON v0.5.0 and EH3D-CORE-LIBS v0.2.0, which bring the new limits of the shared readers.

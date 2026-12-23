@@ -9,8 +9,9 @@
 
 use crate::checks::{
     add_dialect_hint, add_left_on, add_nothing_checked, check, has_alerts, parse_program, point_at,
-    strict as make_strict, Clamp, Finding, Level, Limits,
+    strict as make_strict, widened, Clamp, Finding, Level, Limits,
 };
+use crate::eh3dfile::{clamps_text, read_clamps};
 use crate::lang::{fill, Lang, Msg};
 use crate::timeline::{dwell_s, format_time, length, timeline, Machine, Timeline};
 use crate::viewport::Viewport;
@@ -40,6 +41,7 @@ pub enum Key {
     MaxFeed,
     Ignore,
     Clamps,
+    ToolDiameter,
 }
 
 /// The group of the side panel a setting belongs to.
@@ -91,6 +93,7 @@ fn default_fields() -> Vec<Field> {
         f(Key::MinZ, Msg::MinZ, Section::Limits, ""),
         f(Key::MaxFeed, Msg::MaxFeed, Section::Limits, ""),
         f(Key::Clamps, Msg::Clamps, Section::Limits, ""),
+        f(Key::ToolDiameter, Msg::ToolDiameter, Section::Limits, "0"),
         f(Key::Ignore, Msg::Ignore, Section::Checks, ""),
     ]
 }
@@ -210,6 +213,8 @@ pub enum Status {
         warnings: usize,
     },
     NeedProgram,
+    /// Clamps of a project were added: how many.
+    ClampsLoaded(usize),
     BadValue(Msg),
     Failed(String),
 }
@@ -238,6 +243,7 @@ impl Status {
                 ],
             ),
             Status::NeedProgram => Msg::NeedProgram.tr(lang).to_string(),
+            Status::ClampsLoaded(n) => fill(Msg::ClampsLoaded.tr(lang), &[&n.to_string()]),
             Status::BadValue(label) => fill(Msg::BadValue.tr(lang), &[label.tr(lang)]),
             Status::Failed(e) => fill(Msg::Failed.tr(lang), &[e]),
         }
@@ -419,7 +425,13 @@ impl Window {
             }
             ignore_codes.push(c.to_string());
         }
+        // empty is the same as 0: the axis of the tool alone
+        let tool_diameter_mm = self.optional(Key::ToolDiameter)?.unwrap_or(0.0);
+        if !(0.0..=1000.0).contains(&tool_diameter_mm) {
+            return Err(Status::BadValue(Msg::ToolDiameter));
+        }
         Ok(Limits {
+            tool_diameter_mm,
             table,
             surface_z: self.number(Key::Surface)?,
             min_z: self.optional(Key::MinZ)?,
@@ -491,9 +503,47 @@ impl Window {
         ))
     }
 
-    /// Opens a file dropped on the window: the only thing that can be opened is a program.
+    /// Opens a file dropped on the window or chosen in it: a `.eh3d` project gives its clamps, anything else is a program.
     pub fn open_dropped(&mut self, path: &Path) -> bool {
-        self.open_program(path)
+        let project = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("eh3d"));
+        if project {
+            self.add_project_clamps(path)
+        } else {
+            self.open_program(path)
+        }
+    }
+
+    /// Adds the clamps a project keeps to the ones of the setting (a line that is already there is not repeated) and checks the open program again.
+    pub fn add_project_clamps(&mut self, path: &Path) -> bool {
+        let clamps = match read_clamps(path) {
+            Ok(c) => c,
+            Err(e) => {
+                self.status = Status::Failed(e);
+                return false;
+            }
+        };
+        let mut text = self.field(Key::Clamps).text.trim_end().to_string();
+        let mut added = 0;
+        // the first line of the text of the clamps is its comment
+        for line in clamps_text(&clamps).lines().skip(1) {
+            if !text.lines().any(|l| l.trim() == line) {
+                if !text.is_empty() {
+                    text.push('\n');
+                }
+                text.push_str(line);
+                added += 1;
+            }
+        }
+        if let Some(i) = self.fields.iter().position(|f| f.key == Key::Clamps) {
+            self.set_field(i, text);
+        }
+        // a setting that stops the check is told by the status of the check
+        if self.program.is_none() || self.analyse() {
+            self.status = Status::ClampsLoaded(added);
+        }
+        true
     }
 
     /// Reads, interprets, times and checks the program that is open, like the command `check`.
@@ -822,6 +872,7 @@ impl Window {
             grow(w, d);
         }
         for c in &a.limits.clamps {
+            let c = widened(c, a.limits.tool_diameter_mm);
             grow(c.x0, c.y0);
             grow(c.x1, c.y1);
         }
@@ -1308,5 +1359,84 @@ mod tests {
             Status::NeedProgram.text(Lang::Pt),
             "Abra primeiro um programa G-code"
         );
+    }
+
+    #[test]
+    fn the_diameter_of_the_cutter_is_a_setting_that_widens_the_clamps() {
+        let (_s, mut w) = ready("diameter");
+        let over = |w: &Window| {
+            w.analysis
+                .as_ref()
+                .unwrap()
+                .findings
+                .iter()
+                .any(|f| f.message.contains("over the clamp"))
+        };
+        // the cut along Y 10 passes 1 mm below the box
+        set(&mut w, Key::Clamps, "14,11,16,13,5");
+        assert!(w.analyse());
+        assert!(!over(&w));
+        set(&mut w, Key::ToolDiameter, "3");
+        assert!(w.stale);
+        assert!(w.analyse());
+        assert!(over(&w));
+        set(&mut w, Key::ToolDiameter, "");
+        assert_eq!(w.limits().unwrap().tool_diameter_mm, 0.0);
+        for bad in ["-1", "1001", "wide"] {
+            set(&mut w, Key::ToolDiameter, bad);
+            assert_eq!(
+                w.limits().unwrap_err(),
+                Status::BadValue(Msg::ToolDiameter),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_project_opened_in_the_window_adds_its_clamps_once() {
+        let (s, mut w) = ready("project");
+        let path = s.0.join("job.EH3D");
+        let new = eh3d_project::NewProject {
+            id: "test-id".into(),
+            name: "Invented job".into(),
+            units: "millimetres".into(),
+            created: None,
+        };
+        eh3d_project::Project::create(
+            &path,
+            new,
+            &eh3d_project::OpenOptions::default(),
+            &eh3d_project::SaveOptions::default().atomic,
+        )
+        .unwrap();
+        crate::eh3dfile::save_clamps(
+            &path,
+            &[Clamp {
+                x0: 14.0,
+                y0: 9.0,
+                x1: 16.0,
+                y1: 11.0,
+                height_mm: 5.0,
+            }],
+        )
+        .unwrap();
+        set(&mut w, Key::Clamps, "100,100,110,110,5");
+        assert!(w.open_dropped(&path));
+        assert_eq!(w.status, Status::ClampsLoaded(1));
+        assert_eq!(w.program_name().as_deref(), Some("job.nc"));
+        assert_eq!(w.limits().unwrap().clamps.len(), 2);
+        assert!(!w.stale);
+        assert_eq!(w.exit_code(), Some(1));
+        assert!(w.open_dropped(&path));
+        assert_eq!(w.status, Status::ClampsLoaded(0));
+        assert_eq!(w.limits().unwrap().clamps.len(), 2);
+        // without a program the clamps are kept for the one that is opened next
+        let mut empty = Window::new(Lang::En);
+        assert!(empty.open_dropped(&path));
+        assert_eq!(empty.limits().unwrap().clamps.len(), 1);
+        let fake = s.write("fake.eh3d", "not a project");
+        assert!(!empty.open_dropped(&fake));
+        assert!(empty.status.is_problem());
+        assert_eq!(empty.limits().unwrap().clamps.len(), 1);
     }
 }
