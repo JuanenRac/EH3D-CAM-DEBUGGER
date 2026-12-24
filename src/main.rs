@@ -382,6 +382,16 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     }
     let cmd = args.remove(0);
     if cmd == "gui" {
+        // the window takes one program at most
+        if let Some(extra) = args
+            .iter()
+            .find(|a| a.starts_with('-'))
+            .or_else(|| args.get(1))
+        {
+            return Err(Fail::Usage(format!(
+                "{extra}: unexpected argument (see help)"
+            )));
+        }
         // a build with the window never gets here (main opens it): this one is only a command line
         return Err(Fail::Failed(
             "this build has no window: build it with --features gui".into(),
