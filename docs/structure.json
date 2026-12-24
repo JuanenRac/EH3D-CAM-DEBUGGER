@@ -15,7 +15,7 @@
   ],
   "tagline": {
     "en": "Two levels: the folders, and the files that carry the logic.",
-    "es": "Dos niveles: las carpetas y los ficheros que llevan la lógica.",
+    "es": "Dos niveles: las carpetas y los archivos que llevan la lógica.",
     "de": "Zwei Ebenen: die Ordner und die Dateien, die die Logik tragen.",
     "fr": "Deux niveaux : les dossiers et les fichiers qui portent la logique.",
     "it": "Due livelli: le cartelle e i file che portano la logica.",
@@ -222,7 +222,7 @@
           "name": "reading.rs",
           "desc": {
             "en": "tests of reading files: the size limit, text that is not UTF-8, notices by code",
-            "es": "pruebas de lectura de ficheros: el límite de tamaño, texto que no es UTF-8, avisos por código",
+            "es": "pruebas de lectura de archivos: el límite de tamaño, texto que no es UTF-8, avisos por código",
             "de": "Tests zum Lesen von Dateien: Größenlimit, Text ohne UTF-8, Meldungen nach Code",
             "fr": "tests de lecture des fichiers : la limite de taille, le texte non UTF-8, les avis par code",
             "it": "test di lettura dei file: il limite di dimensione, testo non UTF-8, avvisi per codice",
@@ -291,7 +291,7 @@
             "de": "Tests gegen einen Zwilling der Maschine, der das Programm wie eine Steuerung ausführt",
             "fr": "tests contre un jumeau de la machine qui exécute le programme comme un contrôleur",
             "it": "test contro un gemello della macchina che esegue il programma come un controllore",
-            "ja": "コントローラーのようにプログラムを実行するマシンのツインに対するテスト",
+            "ja": "コントローラーのようにプログラムを実行する機械のツインに対するテスト",
             "zh": "对像控制器一样运行程序的机器孪生体的测试",
             "pt": "testes contra um gémeo da máquina que executa o programa como um controlador"
           }
@@ -304,7 +304,7 @@
             "de": "weitere Tests: die Zeiten der Bewegungen, die abgelehnte Maschine und die Bögen",
             "fr": "autres tests : les temps des mouvements, la machine refusée et les arcs",
             "it": "altri test: i tempi dei movimenti, la macchina rifiutata e gli archi",
-            "ja": "追加のテスト：移動の時間、拒否されるマシン、円弧",
+            "ja": "追加のテスト：移動の時間、拒否される機械、円弧",
             "zh": "更多测试：移动时间、被拒绝的机器和圆弧",
             "pt": "mais testes: os tempos dos movimentos, a máquina recusada e os arcos"
           }
