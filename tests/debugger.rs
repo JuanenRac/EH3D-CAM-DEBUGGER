@@ -13,6 +13,15 @@ fn trace(text: &str) -> Trace {
 
 #[test]
 fn a_move_takes_the_time_of_a_trapezoid() {
+    // the help of a command is asked for with --help or -h after it, and that is not a wrong use
+    for flag in ["--help", "-h"] {
+        let help = std::process::Command::new(env!("CARGO_BIN_EXE_eh3d-camdebug"))
+            .args(["check", flag])
+            .output()
+            .expect("the program runs");
+        assert_eq!(help.status.code(), Some(0), "check {flag}");
+        assert!(!help.stdout.is_empty(), "check {flag}");
+    }
     // 10 mm/s with 100 mm/s^2 needs 0.5 mm to reach speed: a 100 mm move is 10 s of cruise plus 0.1 s of ramp
     assert!((move_time(100.0, 600.0, 100.0) - 10.1).abs() < 1e-9);
     // a move too short to reach the speed is a triangle: 2 * sqrt(L / a)

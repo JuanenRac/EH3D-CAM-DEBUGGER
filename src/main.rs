@@ -376,7 +376,7 @@ fn exit_zero_from(config: Option<&str>) -> Result<bool, String> {
 
 /// The exit code of a run: 0 nothing to say, 1 an alert, 3 only warnings (2 for a wrong use and 1 for the runs that failed are in `main`).
 fn run(mut args: Vec<String>) -> Result<u8, Fail> {
-    if args.is_empty() || matches!(args[0].as_str(), "help" | "--help" | "-h") {
+    if args.is_empty() || args[0] == "help" || args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{HELP}");
         return Ok(0);
     }
@@ -739,7 +739,7 @@ fn window_request(args: &[String]) -> Option<Option<String>> {
     match args {
         [] => Some(None),
         [a] if a == "gui" => Some(None),
-        [a, f] if a == "gui" => Some(Some(f.clone())),
+        [a, f] if a == "gui" && !f.starts_with('-') => Some(Some(f.clone())),
         [f] if !f.starts_with('-')
             && std::path::Path::new(f).extension().is_some()
             && std::path::Path::new(f).is_file() =>
