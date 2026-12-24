@@ -29,6 +29,14 @@ fn the_gui_word_says_that_this_build_has_no_window() {
     assert!(!out.status.success());
     let text = String::from_utf8_lossy(&out.stderr);
     assert!(text.contains("--features gui"), "{text}");
+    // more than the window takes, or an option it does not have, is a wrong use in every build
+    for args in [&["gui", "--nonsense"][..], &["gui", "a.nc", "b.nc"][..]] {
+        let out = Command::new(BIN)
+            .args(args)
+            .output()
+            .expect("the program runs");
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+    }
 }
 
 #[test]

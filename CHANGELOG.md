@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **`gui` with a surplus argument or an unknown option is a wrong use (fix, changes behaviour):** it ended with 1; it now says which one it is and ends with 2.
 - **`--help` and `-h` after a command show the help and end with 0 (fix).** They were refused as a wrong use (exit code 2), although the convention of the suite says that `--help` ends with 0.
 
 ### Changed
