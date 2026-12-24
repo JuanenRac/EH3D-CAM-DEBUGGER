@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The workflows build against the newest released versions of the sibling libraries of the suite.
+
 ### Fixed
 
 - **`gui` with a surplus argument or an unknown option is a wrong use (fix, changes behaviour):** it ended with 1; it now says which one it is and ends with 2.
