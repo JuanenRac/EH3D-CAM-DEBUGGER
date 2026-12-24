@@ -1351,7 +1351,7 @@ mod tests {
             warnings: 2,
         };
         assert_eq!(s.text(Lang::En), "5 moves, 1 alerts, 2 warnings");
-        assert_eq!(s.text(Lang::Es), "5 movimientos, 1 alertas, 2 advertencias");
+        assert_eq!(s.text(Lang::Es), "5 movimientos, 1 alertas, 2 avisos");
         assert!(Status::BadValue(Msg::Accel)
             .text(Lang::De)
             .contains("Beschleunigung"));

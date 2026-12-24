@@ -444,7 +444,7 @@ impl Msg {
             ],
             Msg::Strict => [
                 "Strict (every warning is an alert)",
-                "Estricto (toda advertencia es una alerta)",
+                "Estricto (todo aviso es una alerta)",
                 "Streng (jede Warnung ist ein Alarm)",
                 "Strict (tout avertissement est une alerte)",
                 "Rigoroso (ogni avviso è un allarme)",
@@ -644,7 +644,7 @@ impl Msg {
             ],
             Msg::LegendWarning => [
                 "Warning",
-                "Advertencia",
+                "Aviso",
                 "Warnung",
                 "Avertissement",
                 "Avviso",
@@ -834,7 +834,7 @@ impl Msg {
             ],
             Msg::Analysed => [
                 "{0} moves, {1} alerts, {2} warnings",
-                "{0} movimientos, {1} alertas, {2} advertencias",
+                "{0} movimientos, {1} alertas, {2} avisos",
                 "{0} Bewegungen, {1} Alarme, {2} Warnungen",
                 "{0} mouvements, {1} alertes, {2} avertissements",
                 "{0} movimenti, {1} allarmi, {2} avvisi",
