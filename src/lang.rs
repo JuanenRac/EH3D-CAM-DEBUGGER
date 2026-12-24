@@ -204,7 +204,7 @@ impl Msg {
             ],
             Msg::AllFiles => [
                 "All files",
-                "Todos los ficheros",
+                "Todos los archivos",
                 "Alle Dateien",
                 "Tous les fichiers",
                 "Tutti i file",
@@ -214,7 +214,7 @@ impl Msg {
             ],
             Msg::EmptyFolder => [
                 "No files of this kind here",
-                "No hay ficheros de este tipo aquí",
+                "No hay archivos de este tipo aquí",
                 "Hier gibt es keine Dateien dieser Art",
                 "Aucun fichier de ce type ici",
                 "Nessun file di questo tipo qui",
@@ -234,7 +234,7 @@ impl Msg {
             ],
             Msg::NoFile => [
                 "(no file)",
-                "(sin fichero)",
+                "(sin archivo)",
                 "(keine Datei)",
                 "(aucun fichier)",
                 "(nessun file)",

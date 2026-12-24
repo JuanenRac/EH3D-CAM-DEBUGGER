@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-camdebug`) con 267 pruebas que se ejecutan en un ordenador: calcula el tiempo de un programa G-code y encuentra movimientos rápidos al material, movimientos fuera de la mesa, cortes con el husillo parado y cabezales sobre pinzas. Tiene una ventana (se compila con `--features gui`) que abre un programa G-code, dibuja su trayectoria en 2D, recorre los movimientos paso a paso con una tabla de líneas y muestra las alertas y advertencias, pero todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de ficheros reales.
+**Comprobación de honestidad - lo que funciona hoy:** una biblioteca Rust y un programa de línea de comandos (`eh3d-camdebug`) con 267 pruebas que se ejecutan en un ordenador: calcula el tiempo de un programa G-code y encuentra movimientos rápidos al material, movimientos fuera de la mesa, cortes con el husillo parado y cabezales sobre pinzas. Tiene una ventana (se compila con `--features gui`) que abre un programa G-code, dibuja su trayectoria en 2D, recorre los movimientos paso a paso con una tabla de líneas y muestra las alertas y advertencias, pero todavía no se ha visto en una pantalla; no se ha probado en una máquina y no se ha comprobado con una colección de archivos reales.
 
 ---
 
@@ -50,10 +50,10 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 
 | Área | Estado | Qué significa aquí |
 |---|---|---|
-| Núcleo | 🟡 | calcula el tiempo de un programa G-code y encuentra movimientos rápidos al material, movimientos fuera de la mesa, cortes con el husillo parado y cabezales sobre pinzas; probado en un ordenador con entradas normales y dañadas, no con una colección de ficheros reales. |
+| Núcleo | 🟡 | calcula el tiempo de un programa G-code y encuentra movimientos rápidos al material, movimientos fuera de la mesa, cortes con el husillo parado y cabezales sobre pinzas; probado en un ordenador con entradas normales y dañadas, no con una colección de archivos reales. |
 | Línea de comandos | 🟡 | `eh3d-camdebug` ejecuta las mismas funciones que la biblioteca e imprime el resultado; cada error vuelve como mensaje y un código de salida distinto de cero. |
 | Pruebas | 🟡 | 267 pruebas pasan (`cargo test`), con casos normales, casos límite y entradas dañadas. Incluyen una simulación con semilla fija de una máquina que ejecuta el programa y se contrasta con el depurador, con fallos inyectados y recuperación. |
-| Seguridad | 🟡 | Rust seguro y simple (`forbid(unsafe_code)`): nada entra en pánico con los ficheros recibidos y un valor malo es un error con su motivo; sin revisión independiente. |
+| Seguridad | 🟡 | Rust seguro y simple (`forbid(unsafe_code)`): nada entra en pánico con los archivos recibidos y un valor malo es un error con su motivo; sin revisión independiente. |
 | Ventana | 🟠 | Escrita (egui, `--features gui`): abrir o soltar un programa, ver su trayectoria en 2D, recorrer los movimientos paso a paso o reproducirlos, una tabla de movimientos, las alertas y advertencias, los ajustes de la máquina y los límites, el diámetro de la fresa y las sujeciones de un proyecto; su lógica está probada, pero todavía no se ha visto en una pantalla. |
 | Hardware real | 🔴 | No probado: nada de esto se ha ejecutado en una máquina. |
 | Documentación | 🟡 | README en ocho idiomas, el registro de cambios y las dos imágenes dibujadas desde `docs/`. |
@@ -62,15 +62,15 @@ Cada línea es una parte de este repositorio y la luz dice hasta dónde llega ho
 
 * **El tiempo** (`src/timeline.rs`): cada movimiento es un trapecio de velocidad de reposo a reposo con la aceleración y la velocidad rápida de la máquina; los arcos se miden a lo largo del arco, un corte sin avance usa uno por defecto y el total se reparte en corte y rápido. Es una cota superior: un controlador real no se detiene entre movimientos. Las esperas de `G4` (`P` en segundos, en milisegundos en Marlin con `S` en segundos) no son movimientos y se suman aparte.
 * **La retirada de material** (`src/removal.rs`): el material es una rejilla de celdas que guardan cada una la altura del material que queda, y cada movimiento de corte del programa la talla con la forma plana, esférica o en V de la fresa (un modelo de dos dimensiones y media: sin socavados y sin el vástago). El resultado se compara con una pieza en la misma rejilla y dice lo que falta por cortar y lo que se cortó demasiado hondo. La rejilla, los puntos de las trayectorias y el trabajo tienen tope, y un programa que necesita más se rechaza. Aún no tiene vista 3D (la ventana no la muestra) y no se ha comparado con un corte real. La orden `removal` lo calcula para una pieza plana, y las sujeciones de un trabajo pueden guardarse en un proyecto (`src/job.rs`, `src/eh3dfile.rs`).
-* **Las alertas** (`src/checks.rs`): un movimiento rápido (G0) al material o de lado bajo la superficie, un movimiento fuera de la mesa, una Z por debajo de la más baja de la máquina y un cabezal que pasa sobre una pinza por debajo de su altura son alertas (código de salida 1); un corte con el husillo parado, un corte sin avance y un avance por encima de un límite son avisos. Un movimiento recto se prueba de forma exacta contra cada abrazadera, así que se encuentra incluso una más fina que cualquier paso. Un programa sin movimientos no deja nada que comprobar: no es `no findings`, sino un aviso de que la comprobación no es concluyente (código de salida 3; 1 con `--strict`). `inconclusive_exit_zero = yes` en el fichero de `--config` termina esa comprobación con 0, y la salida lo sigue diciendo.
+* **Las alertas** (`src/checks.rs`): un movimiento rápido (G0) al material o de lado bajo la superficie, un movimiento fuera de la mesa, una Z por debajo de la más baja de la máquina y un cabezal que pasa sobre una pinza por debajo de su altura son alertas (código de salida 1); un corte con el husillo parado, un corte sin avance y un avance por encima de un límite son avisos. Un movimiento recto se prueba de forma exacta contra cada abrazadera, así que se encuentra incluso una más fina que cualquier paso. Un programa sin movimientos no deja nada que comprobar: no es `no findings`, sino un aviso de que la comprobación no es concluyente (código de salida 3; 1 con `--strict`). `inconclusive_exit_zero = yes` en el archivo de `--config` termina esa comprobación con 0, y la salida lo sigue diciendo.
 * **Husillo o láser que se queda encendido:** un programa que termina así, sin `M5`, `M2` ni `M30`, es un aviso (una alerta con `--laser`); con `--laser`, una espera (`G4`) o una pausa (`M0`, `M1`) a potencia constante (`M3`) es una alerta.
 * **Lo que el lector no pudo entender** (compensación de radio, ciclos fijos, una línea dañada) aparece como alerta con su línea, de modo que un programa mal leído nunca se da por limpio.
 * **Arcos, `--strict` y los códigos que mueven el origen:** los límites de la mesa y las bridas se comprueban a lo largo del arco de un G2 o G3, no de su cuerda; `--strict` convierte cada aviso en alerta (código de salida 1), para un flujo que usa el código de salida como barrera antes de la máquina; un programa con G92, G53, G28, G30 o G10 se señala en vez de pasar por limpio.
-* **Lectura y avisos por código:** el programa se lee desde sus bytes (`--max-bytes N` rechaza un fichero que pasa del límite, 256 MiB por defecto; el texto que no es UTF-8 se lee como Latin-1 y se indica con el código `input-not-utf8`); cada hallazgo del lector muestra su código estable, y `--ignore CODE[,CODE]` omite los avisos de esos códigos. Lo que un controlador leería de otra forma no pasa por limpio: `realtime-character` (un comentario con un carácter que GRBL obedece al instante), `feed-mode-unsupported` (`G93`, `G95`) y `word-repeated` (una palabra dos veces o dos códigos del mismo grupo). Un programa para una impresora Marlin leído con el dialecto GRBL por defecto (una palabra `E` o un código de temperatura) nombra `--dialect marlin` en su primer hallazgo sobre ello. Sin dialecto elegido, un programa que es con seguridad para una impresora 3D (un código de temperatura con su valor y un movimiento con palabra `E`, y sin `M3`, `M4` ni `M6`) se lee como Marlin y se dice, en la salida y en la ventana; `--dialect grbl` o la elección de la ventana mandan siempre, y en caso de duda se lee como GRBL.
+* **Lectura y avisos por código:** el programa se lee desde sus bytes (`--max-bytes N` rechaza un archivo que pasa del límite, 256 MiB por defecto; el texto que no es UTF-8 se lee como Latin-1 y se indica con el código `input-not-utf8`); cada hallazgo del lector muestra su código estable, y `--ignore CODE[,CODE]` omite los avisos de esos códigos. Lo que un controlador leería de otra forma no pasa por limpio: `realtime-character` (un comentario con un carácter que GRBL obedece al instante), `feed-mode-unsupported` (`G93`, `G95`) y `word-repeated` (una palabra dos veces o dos códigos del mismo grupo). Un programa para una impresora Marlin leído con el dialecto GRBL por defecto (una palabra `E` o un código de temperatura) nombra `--dialect marlin` en su primer hallazgo sobre ello. Sin dialecto elegido, un programa que es con seguridad para una impresora 3D (un código de temperatura con su valor y un movimiento con palabra `E`, y sin `M3`, `M4` ni `M6`) se lee como Marlin y se dice, en la salida y en la ventana; `--dialect grbl` o la elección de la ventana mandan siempre, y en caso de duda se lee como GRBL.
 
 ## 🧩 Papel en EH3D
 
-EH3D-CAM-DEBUGGER es un programa de la EH3D Fabrication Suite. Funciona como biblioteca y línea de comandos y, compilado con `--features gui`, como ventana con el aspecto que comparten los demás programas de la suite. Lee y escribe ficheros simples, así que puede usarse solo o entre los demás programas.
+EH3D-CAM-DEBUGGER es un programa de la EH3D Fabrication Suite. Funciona como biblioteca y línea de comandos y, compilado con `--features gui`, como ventana con el aspecto que comparten los demás programas de la suite. Lee y escribe archivos simples, así que puede usarse solo o entre los demás programas.
 
 ## 🏛️ Arquitectura
 
@@ -92,7 +92,7 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
 ## ✨ Funciones
 
 * **Biblioteca y línea de comandos:** cada orden de `eh3d-camdebug` es una función de la biblioteca, así que otro programa de la suite puede llamarla sin lanzar un proceso.
-* **Pruebas con entradas dañadas:** las pruebas también dan ficheros vacíos, basura, números enormes y ficheros cortados, y ninguna puede provocar un pánico.
+* **Pruebas con entradas dañadas:** las pruebas también dan archivos vacíos, basura, números enormes y archivos cortados, y ninguna puede provocar un pánico.
 * **Sin adivinar:** un valor que no tiene sentido es un error que dice cuál y por qué, nunca un resultado que solo lo parece.
 * **Sin código unsafe:** `#![forbid(unsafe_code)]` en la biblioteca y el programa.
 * **Un avance que falta se dice una vez y se lee el modo láser:** cada movimiento sin avance da un solo aviso (`--ignore feed-missing` lo silencia) y `--laser` lee `M3` o `M4` con `S0` como láser apagado.
@@ -104,7 +104,7 @@ Cómo encajan las partes de este repositorio: quién lo usa, qué contiene y de 
 
 | Amenaza | Defensa |
 |---|---|
-| Un fichero dañado, cortado o vacío | sin pánico: las pruebas cortan una entrada válida en cada posición y dan basura |
+| Un archivo dañado, cortado o vacío | sin pánico: las pruebas cortan una entrada válida en cada posición y dan basura |
 | Un número sin sentido (negativo, no finito, absurdamente grande) | se rechaza con un error que nombra el valor; nada se redondea hasta parecer plausible |
 | Uso inseguro de memoria | Rust seguro y simple con `forbid(unsafe_code)` |
 
@@ -129,7 +129,7 @@ removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z
 
 ## ⚙️ Configuración
 
-Lo que elige la persona se da como argumentos de la línea de comandos (véase Interfaces); el único fichero de ajustes es el de `--config FILE` (el enlace con el servidor e `inconclusive_exit_zero`) y cada valor por defecto está escrito en la ayuda de la orden (`eh3d-camdebug help`). Los límites fijos están en el código como constantes con nombre y las pruebas los cubren.
+Lo que elige la persona se da como argumentos de la línea de comandos (véase Interfaces); el único archivo de ajustes es el de `--config FILE` (el enlace con el servidor e `inconclusive_exit_zero`) y cada valor por defecto está escrito en la ayuda de la orden (`eh3d-camdebug help`). Los límites fijos están en el código como constantes con nombre y las pruebas los cubren.
 
 **Modo servidor.** `check --to-server` guarda en el servidor EH3D, como artefacto, el informe JSON de la comprobación (los hallazgos, el tiempo y los recuentos), se imprima el texto o el JSON, y `steps --to-server` guarda la lista de movimientos, para que los demás programas de la suite los encuentren allí. El enlace es el cliente único de la suite (`eh3d-serverclient` de EH3D-COMMON) y sus claves van en el archivo de ajustes: `server_address` (`host:port`; vacío significa apagado), `server_token` (solo escritura, nunca se muestra), `server_machine`, `server_timeout_s` (1 a 120, 15 por defecto), `server_retries` (0 a 5, 2 por defecto), `server_mdns` (`off` por defecto) y `server_max_answer_mib` (1 a 256, 8 por defecto). Las negativas del servidor se explican por su código en el idioma del sistema. `eh3d-camdebug server status --config FILE` muestra los ajustes (el token como `***`) y lo que responde el servidor. No se envía nada sin dirección y el trabajo local nunca depende del servidor.
 
@@ -145,19 +145,19 @@ cargo run --release --features gui   # the window
 cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a picture of the window
 ```
 
-Para sacar una captura de la ventana sin abrirla a mano, ejecútelo con `--shot FICHERO.png` (también `--size WxH`, `--theme forge|dark|light`, `--wait N`, `--lang CODE`, `--open FILE`, `--replace`): se abre con ese tamaño, guarda el PNG, no guarda ajustes y se cierra solo (código de salida 0 si se escribió el fichero, 1 si no, 2 si los argumentos están mal).
+Para sacar una captura de la ventana sin abrirla a mano, ejecútelo con `--shot ARCHIVO.png` (también `--size WxH`, `--theme forge|dark|light`, `--wait N`, `--lang CODE`, `--open FILE`, `--replace`): se abre con ese tamaño, guarda el PNG, no guarda ajustes y se cierra solo (código de salida 0 si se escribió el archivo, 1 si no, 2 si los argumentos están mal).
 
 ## 🧪 Pruebas
 
-El conjunto tiene 267 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: ficheros vacíos, basura y ficheros cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
+El conjunto tiene 267 pruebas (`cargo test`, ejecutadas en Windows y Linux en el CI). Comprueban los casos normales, los casos límite y las entradas dañadas: archivos vacíos, basura y archivos cortados nunca provocan un pánico. El CI ejecuta además `cargo fmt --check`, `cargo clippy` con las advertencias como errores y `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilación y publicación
 
 La versión está en `Cargo.toml` y en `eh3d.project.json`; cada versión tiene su entrada en [CHANGELOG.md](CHANGELOG.md). `build.bat` / `build.sh` compilan el programa, `test.bat` / `test.sh` ejecutan las pruebas y `run.bat` / `run.sh` lo ejecutan con un ejemplo. Las versiones se publican en GitHub.
 
-**Descargas:** Con cada versión de este repositorio se publican programas ya hechos para cada sistema: Windows (64 y 32 bits), Linux (64 bits) y macOS (Apple silicon e Intel). Cada paquete, `cam-debugger-<versión>-<sistema>.zip` o `.tar.gz`, lleva el programa, la licencia, este README, el registro de cambios, el icono y los ficheros de ejemplo, y viene con su fichero `.sha256`; la versión también lista todos los ficheros con su SHA-256 en `eh3d-release.json`. Cada versión tiene además un fichero `SHA256SUMS` con el SHA-256 de todos sus ficheros (`sha256sum -c --ignore-missing SHA256SUMS`); las versiones publicadas antes de añadir este fichero no lo tienen.
+**Descargas:** Con cada versión de este repositorio se publican programas ya hechos para cada sistema: Windows (64 y 32 bits), Linux (64 bits) y macOS (Apple silicon e Intel). Cada paquete, `cam-debugger-<versión>-<sistema>.zip` o `.tar.gz`, lleva el programa, la licencia, este README, el registro de cambios, el icono y los archivos de ejemplo, y viene con su archivo `.sha256`; la versión también lista todos los archivos con su SHA-256 en `eh3d-release.json`. Cada versión tiene además un archivo `SHA256SUMS` con el SHA-256 de todos sus archivos (`sha256sum -c --ignore-missing SHA256SUMS`); las versiones publicadas antes de añadir este archivo no lo tienen.
 
-**Firmados y comprobables:** los paquetes de una versión se firman con la clave de versiones de EH3D, y el fichero `.sig` de cada paquete se publica a su lado (una firma OpenSSH, espacio de nombres `eh3d-release`). Comprueba una descarga antes de ejecutarla: compara su SHA-256 (`sha256sum -c cam-debugger-<versión>-<sistema>.tar.gz.sha256`, o `Get-FileHash` en Windows) y verifica la firma con `ssh-keygen -Y verify -f allowed_signers -I eh3d-release -n eh3d-release -s <paquete>.sig < <paquete>`, donde `allowed_signers` contiene la línea `eh3d-release <tipo de clave> <clave pública de las versiones de EH3D>`.
+**Firmados y comprobables:** los paquetes de una versión se firman con la clave de versiones de EH3D, y el archivo `.sig` de cada paquete se publica a su lado (una firma OpenSSH, espacio de nombres `eh3d-release`). Comprueba una descarga antes de ejecutarla: compara su SHA-256 (`sha256sum -c cam-debugger-<versión>-<sistema>.tar.gz.sha256`, o `Get-FileHash` en Windows) y verifica la firma con `ssh-keygen -Y verify -f allowed_signers -I eh3d-release -n eh3d-release -s <paquete>.sig < <paquete>`, donde `allowed_signers` contiene la línea `eh3d-release <tipo de clave> <clave pública de las versiones de EH3D>`.
 
 ## 📂 Estructura del repositorio
 
@@ -186,7 +186,7 @@ EH3D-CAM-DEBUGGER/
 │   └── server.rs                                el modo servidor: el resultado del programa guardado en el servidor EH3D como artefacto
 ├── tests/
 │   ├── debugger.rs                              pruebas de la biblioteca y la línea de comandos
-│   ├── reading.rs                               pruebas de lectura de ficheros: el límite de tamaño, texto que no es UTF-8, avisos por código
+│   ├── reading.rs                               pruebas de lectura de archivos: el límite de tamaño, texto que no es UTF-8, avisos por código
 │   ├── readme.rs                                pruebas que ejecutan lo que prometen el README y los scripts run
 │   ├── window_cli.rs                            pruebas de que una compilación sin la característica gui sigue siendo solo línea de comandos
 │   ├── reqs.rs                                  pruebas del registro de requisitos
@@ -225,14 +225,14 @@ EH3D-CAM-DEBUGGER/
 **Límites conocidos hoy**
 
 * La ventana todavía no se ha visto en una pantalla; muestra la trayectoria desde arriba (sin vista 3D). La ventana dice los hallazgos en su idioma; la línea de órdenes y el informe los mantienen en inglés.
-* No se ha probado en una máquina ni con una colección de ficheros reales y no ha tenido revisión independiente.
+* No se ha probado en una máquina ni con una colección de archivos reales y no ha tenido revisión independiente.
 * Todavía no hay simulación 3D (la retirada de material es un mapa de alturas, sin vista), y las pinzas son cajas que se describen a mano.
 
 **Siguiente**
 
 * Simular la retirada de material en 3D y comparar el resultado con la pieza, con la ventana de la suite.
 * Ver la ventana en una pantalla y terminarla.
-* Probarlo con ficheros reales y con los demás programas de la suite.
+* Probarlo con archivos reales y con los demás programas de la suite.
 
 ## 🌍 Idiomas
 
@@ -261,7 +261,7 @@ El README y los textos existen en inglés, español, francés, italiano, alemán
 ## 🤝 Contribuir y comunidad
 
 * Antes de una pull request ejecute `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` y `python -I tools/ci_validate.py`: todo debe pasar. Véanse [CONTRIBUTING.md](CONTRIBUTING.md) y el [código de conducta](CODE_OF_CONDUCT.md).
-* El README existe en ocho idiomas: un cambio de texto se hace en los ocho ficheros, y las dos imágenes se dibujan desde `docs/architecture.json` y `docs/structure.json` con `tools/make_architecture.py` y `tools/make_structure.py`.
+* El README existe en ocho idiomas: un cambio de texto se hace en los ocho archivos, y las dos imágenes se dibujan desde `docs/architecture.json` y `docs/structure.json` con `tools/make_architecture.py` y `tools/make_structure.py`.
 * Informe de una vulnerabilidad en privado: [SECURITY.md](SECURITY.md). Preguntas, ideas e informes: electrohobby3d@gmail.com ([SUPPORT.md](SUPPORT.md)).
 
 ## 👤 AUTOR
