@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.9] - Stricter reading of .eh3d project files
+
 **No macOS binaries in this release:** GitHub does not assign macOS machines at present. They come back when it does.
 
 ### Security
