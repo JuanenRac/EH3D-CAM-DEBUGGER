@@ -243,8 +243,14 @@ impl App {
                 if ui.checkbox(&mut strict, Msg::Strict.tr(lang)).changed() {
                     self.win.set_strict(strict);
                 }
-                let mut cycles = self.win.cycles;
-                if ui.checkbox(&mut cycles, Msg::Cycles.tr(lang)).changed() {
+                // with PlanetCNC the box is ticked and cannot be changed; what the person said is kept for the other dialects
+                let mut cycles = self.win.cycles_followed();
+                let free = self.win.dialect != Some(Dialect::PlanetCnc);
+                let tick = egui::Checkbox::new(&mut cycles, Msg::Cycles.tr(lang));
+                let answer = ui
+                    .add_enabled(free, tick)
+                    .on_disabled_hover_text(Msg::CyclesPlanetCnc.tr(lang));
+                if answer.changed() {
                     self.win.set_cycles(cycles);
                 }
                 self.fields_of(ui, Section::Checks);

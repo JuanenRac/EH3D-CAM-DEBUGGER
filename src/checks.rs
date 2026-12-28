@@ -577,7 +577,8 @@ pub const MAX_TOOL_NUMBER: u32 = 99_999;
 pub const MAX_TOOL_MM: f64 = 1000.0;
 
 /// What the person says the controller that runs the program can do, with its tool tables. Everything is off until it is said: GRBL itself has no
-/// drilling cycles, no cutter compensation (`G41`, `G42`) and no tool length offset by number (`G43 H`).
+/// drilling cycles, no cutter compensation (`G41`, `G42`) and no tool length offset by number (`G43 H`). The one exception is the drilling cycles
+/// of a program read with the PlanetCNC dialect, which are followed with nothing said.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Machining {
     /// Follow the drilling cycles `G81`, `G82` and `G83` as the moves they stand for.
@@ -586,6 +587,13 @@ pub struct Machining {
     pub cutters: Vec<(u32, f64)>,
     /// The tool lengths of `G43`: the number of the `H` word and the length of the tool below its holder in millimetres.
     pub lengths: Vec<(u32, f64)>,
+}
+
+impl Machining {
+    /// Whether the drilling cycles of a program read with `dialect` are followed: the PlanetCNC controller has them, so there is nothing to say.
+    pub fn follows_cycles(&self, dialect: Dialect) -> bool {
+        self.cycles || dialect == Dialect::PlanetCnc
+    }
 }
 
 /// Adds a tool written as `NUMBER,MILLIMETRES` to a table; a number that is there already is refused.
@@ -694,7 +702,7 @@ pub fn follow(program: &Program, laser: bool, machining: &Machining) -> Followed
             }
         };
     }
-    let trace = if machining.cycles {
+    let trace = if machining.follows_cycles(program.dialect) {
         interpret_with_cycles(&read, &options, &CycleOptions::default())
     } else {
         interpret_with(&read, &options)

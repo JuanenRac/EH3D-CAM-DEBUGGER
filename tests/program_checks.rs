@@ -9,6 +9,8 @@ use eh3d_cam_debugger::checks::{
     add_machining, add_tool, check, check_json, follow, json_string, summary, Clamp, Finding,
     Level, Limits, Machining,
 };
+use eh3d_cam_debugger::lang::Lang;
+use eh3d_cam_debugger::window::Window;
 use eh3d_parser_gcode::{interpret, parse, Dialect, Trace};
 use std::fs;
 use std::process::Command;
@@ -495,6 +497,52 @@ fn a_hole_too_deep_inside_a_drilling_cycle_is_found_only_when_the_cycles_are_fol
     // a hole that is not too deep leaves nothing to say
     let clean = followed(program, &Limits::default(), &cycles);
     assert!(clean.is_empty(), "{clean:?}");
+}
+
+#[test]
+fn the_planetcnc_dialect_follows_the_drilling_cycles_without_being_told() {
+    let text = "G21 G90\nM3 S1000\nG0 Z5\nG98 G81 X10 Y10 Z-2 R1 F100\nX20\nG80\nM5\nM2\n";
+    let limits = Limits {
+        min_z: Some(-1.0),
+        ..Limits::default()
+    };
+    for dialect in [Dialect::PlanetCnc, Dialect::Grbl, Dialect::Marlin] {
+        let read = parse(text, dialect);
+        let walked = follow(&read, false, &Machining::default());
+        let findings = check(&walked.trace, &limits);
+        let followed = dialect == Dialect::PlanetCnc;
+        assert_eq!(
+            tells(&findings, "below the lowest Z"),
+            followed,
+            "{dialect:?}: {findings:?}"
+        );
+        assert_eq!(
+            tells(&findings, "could not understand"),
+            !followed,
+            "{dialect:?}: {findings:?}"
+        );
+    }
+    let (dir, f) = program("planetcnc_cycles", text);
+    let (code, out, err) = run(&["check", &f, "--dialect", "planetcnc", "--min-z", "-1"]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(out.contains("below the lowest Z"), "{out}");
+    let (_, out, _) = run(&["check", &f, "--min-z", "-1"]);
+    assert!(!out.contains("below the lowest Z"), "{out}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_window_follows_the_cycles_of_planetcnc_and_keeps_what_was_said_for_the_others() {
+    let mut window = Window::new(Lang::En);
+    assert!(!window.cycles_followed());
+    window.set_dialect(Dialect::PlanetCnc);
+    assert!(window.cycles_followed() && !window.cycles);
+    window.set_dialect(Dialect::Grbl);
+    assert!(!window.cycles_followed());
+    window.set_cycles(true);
+    window.set_dialect(Dialect::PlanetCnc);
+    window.set_dialect(None);
+    assert!(window.cycles_followed() && window.cycles);
 }
 
 /// The cutter of 6 mm goes 3 mm to the left of the programmed line y = 0.

@@ -261,7 +261,7 @@ pub struct Window {
     pub dialect: Option<Dialect>,
     pub laser: bool,
     pub strict: bool,
-    /// Follow the drilling cycles (off until the person says the controller has them).
+    /// Follow the drilling cycles (off until the person says the controller has them; see [`Window::cycles_followed`]).
     pub cycles: bool,
     pub program: Option<Loaded>,
     pub analysis: Option<Analysis>,
@@ -353,6 +353,11 @@ impl Window {
             self.cycles = on;
             self.mark_stale();
         }
+    }
+
+    /// Whether the drilling cycles are followed: the person said so, or chose the PlanetCNC dialect.
+    pub fn cycles_followed(&self) -> bool {
+        self.cycles || self.dialect == Some(Dialect::PlanetCnc)
     }
 
     /// A table of tools typed as NUMBER,MILLIMETRES entries separated by a semicolon.
