@@ -7,9 +7,12 @@
 
 use crate::words::Fact;
 use eh3d_parser_gcode::{
-    codes, parse_bytes_with, Dialect, InputError, InputLimits, Motion, Program, Segment, Severity,
-    Trace,
+    codes, interpret_compensated, interpret_with, interpret_with_cycles, parse_bytes_with,
+    CycleOptions, Dialect, InputError, InputLimits, InterpretOptions, Motion, Program, Segment,
+    Severity, ToolTable, Trace,
 };
+use std::borrow::Cow;
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
@@ -567,6 +570,298 @@ pub fn add_left_on(findings: &mut Vec<Finding>, program: &Program, laser: bool) 
         });
     }
     findings.sort_by_key(|f| f.line);
+}
+
+/// The largest number of a cutter (`D`) or of a tool length (`H`), and the largest diameter or length, in millimetres.
+pub const MAX_TOOL_NUMBER: u32 = 99_999;
+pub const MAX_TOOL_MM: f64 = 1000.0;
+
+/// What the person says the controller that runs the program can do, with its tool tables. Everything is off until it is said: GRBL itself has no
+/// drilling cycles, no cutter compensation (`G41`, `G42`) and no tool length offset by number (`G43 H`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Machining {
+    /// Follow the drilling cycles `G81`, `G82` and `G83` as the moves they stand for.
+    pub cycles: bool,
+    /// The cutters of `G41`/`G42`: the number of the `D` word and the diameter in millimetres.
+    pub cutters: Vec<(u32, f64)>,
+    /// The tool lengths of `G43`: the number of the `H` word and the length of the tool below its holder in millimetres.
+    pub lengths: Vec<(u32, f64)>,
+}
+
+/// Adds a tool written as `NUMBER,MILLIMETRES` to a table; a number that is there already is refused.
+pub fn add_tool(table: &mut Vec<(u32, f64)>, text: &str) -> Result<(), String> {
+    let entry = text.split_once(',').and_then(|(n, mm)| {
+        let n = n.trim().parse::<u32>().ok()?;
+        let mm = mm.trim().parse::<f64>().ok()?;
+        (n <= MAX_TOOL_NUMBER && mm > 0.0 && mm <= MAX_TOOL_MM).then_some((n, mm))
+    });
+    let Some((n, mm)) = entry else {
+        return Err(format!(
+            "'{text}' is not a tool: write NUMBER,MILLIMETRES with a number from 0 to {MAX_TOOL_NUMBER} and more than 0 up to {MAX_TOOL_MM} mm"
+        ));
+    };
+    if table.iter().any(|t| t.0 == n) {
+        return Err(format!("the tool {n} is written twice"));
+    }
+    table.push((n, mm));
+    Ok(())
+}
+
+/// The moves of a program as they were followed, and the line where the cutter compensation could not be followed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Followed {
+    pub trace: Trace,
+    /// `Some` when `G41`/`G42` could not be followed: the moves are then the programmed ones without the lines of the compensation, so
+    /// they are not the path of the tool.
+    pub refused: Option<usize>,
+}
+
+/// A number of a word that is a whole number of a tool.
+fn tool_number(v: Option<f64>) -> Option<u32> {
+    v.filter(|v| *v >= 0.0 && v.fract() == 0.0 && *v <= f64::from(MAX_TOOL_NUMBER))
+        .map(|v| v as u32)
+}
+
+fn length_of(table: &[(u32, f64)], n: u32) -> Option<f64> {
+    table.iter().find(|t| t.0 == n).map(|t| t.1)
+}
+
+fn has_word(block: &eh3d_parser_gcode::Block, letter: char, value: f64) -> bool {
+    block
+        .words
+        .iter()
+        .any(|w| w.letter == letter && w.value == value)
+}
+
+/// The program without the `G43` of the lines whose `H` is in the table of lengths: with the offset known the heights of the program are the
+/// heights of the tip of the tool, so the reader has nothing to say about them.
+fn without_known_offsets<'a>(program: &'a Program, lengths: &[(u32, f64)]) -> Cow<'a, Program> {
+    let known = |b: &eh3d_parser_gcode::Block| {
+        has_word(b, 'G', 43.0)
+            && tool_number(b.get('H')).is_some_and(|h| length_of(lengths, h).is_some())
+    };
+    if !program.blocks.iter().any(known) {
+        return Cow::Borrowed(program);
+    }
+    let mut copy = program.clone();
+    for block in &mut copy.blocks {
+        if known(block) {
+            block
+                .words
+                .retain(|w| !(w.letter == 'G' && w.value == 43.0));
+        }
+    }
+    Cow::Owned(copy)
+}
+
+/// Walks a program with what the person said of the controller. With nothing said it is [`interpret_with`].
+pub fn follow(program: &Program, laser: bool, machining: &Machining) -> Followed {
+    let options = InterpretOptions { s0_is_off: laser };
+    let read = without_known_offsets(program, &machining.lengths);
+    let compensates = program
+        .blocks
+        .iter()
+        .any(|b| has_word(b, 'G', 41.0) || has_word(b, 'G', 42.0));
+    if compensates && !machining.cutters.is_empty() {
+        let mut table = ToolTable::new();
+        for &(d, diameter) in &machining.cutters {
+            table.set_diameter(d, diameter);
+        }
+        return match interpret_compensated(&read, &options, &table) {
+            Ok(trace) => Followed {
+                trace,
+                refused: None,
+            },
+            Err(why) => {
+                let mut trace = interpret_with(&read, &options);
+                trace
+                    .diagnostics
+                    .retain(|d| d.code != codes::CUTTER_COMPENSATION_UNSUPPORTED);
+                let line = why
+                    .iter()
+                    .find(|d| d.severity == Severity::Error)
+                    .or_else(|| why.first())
+                    .map_or(0, |d| d.line);
+                for d in why {
+                    if !trace.diagnostics.contains(&d) {
+                        trace.diagnostics.push(d);
+                    }
+                }
+                Followed {
+                    trace,
+                    refused: Some(line),
+                }
+            }
+        };
+    }
+    let trace = if machining.cycles {
+        interpret_with_cycles(&read, &options, &CycleOptions::default())
+    } else {
+        interpret_with(&read, &options)
+    };
+    Followed {
+        trace,
+        refused: None,
+    }
+}
+
+/// Adds what [`follow`] and the table of tool lengths say: a compensation that could not be followed, and, with lengths, a `G43` that does not
+/// agree with the table or with the tool that is loaded, a move in Z after a tool change with no `G43`, and a cut deeper than the tool is long.
+pub fn add_machining(
+    findings: &mut Vec<Finding>,
+    program: &Program,
+    followed: &Followed,
+    surface_z: f64,
+    machining: &Machining,
+) {
+    if let Some(line) = followed.refused {
+        findings.push(Finding {
+            line,
+            level: Level::Alert,
+            fact: Some(Fact::CompensationRefused),
+            message: "the cutter compensation cannot be followed, so the path of the tool was not checked".into(),
+        });
+    }
+    if !machining.lengths.is_empty() {
+        add_lengths(
+            findings,
+            program,
+            &followed.trace,
+            surface_z,
+            &machining.lengths,
+        );
+    }
+    findings.sort_by_key(|f| f.line);
+}
+
+/// What the moves of one line do in Z.
+#[derive(Clone, Copy)]
+struct LineMoves {
+    /// A cut, or a move that changes Z.
+    matters: bool,
+    /// The lowest Z of the cuts of the line.
+    lowest_cut: f64,
+}
+
+fn add_lengths(
+    findings: &mut Vec<Finding>,
+    program: &Program,
+    trace: &Trace,
+    surface_z: f64,
+    lengths: &[(u32, f64)],
+) {
+    let mut moves: HashMap<usize, LineMoves> = HashMap::new();
+    for s in &trace.segments {
+        let cut = !matches!(s.motion, Motion::Rapid);
+        let m = moves.entry(s.line).or_insert(LineMoves {
+            matters: false,
+            lowest_cut: f64::INFINITY,
+        });
+        m.matters |= cut || s.from.z != s.to.z;
+        if cut {
+            m.lowest_cut = m.lowest_cut.min(s.from.z.min(s.to.z));
+        }
+    }
+    let mut tell = |line: usize, level: Level, fact: Fact, message: String| {
+        findings.push(Finding {
+            line,
+            level,
+            fact: Some(fact),
+            message,
+        });
+    };
+    let (mut selected, mut loaded, mut active) = (None, None, None);
+    // a tool was changed and no offset was given yet
+    let mut pending = false;
+    for block in &program.blocks {
+        let line = block.line;
+        if let Some(t) = tool_number(block.get('T')) {
+            selected = Some(t);
+        }
+        if has_word(block, 'M', 6.0) {
+            loaded = selected;
+            active = None;
+            pending = true;
+        }
+        if has_word(block, 'G', 49.0) {
+            active = None;
+        }
+        if has_word(block, 'G', 43.1) {
+            active = None;
+            pending = false;
+        }
+        if has_word(block, 'G', 44.0) {
+            active = None;
+            pending = false;
+            tell(line, Level::Alert, Fact::LengthNegative, "G44 applies the tool length offset the other way round: the tool would be off by twice its length".into());
+        }
+        if has_word(block, 'G', 43.0) {
+            pending = false;
+            active = None;
+            match tool_number(block.get('H')) {
+                None => tell(
+                    line,
+                    Level::Alert,
+                    Fact::LengthNoH,
+                    "G43 has no H word: the controller does not know which length to apply".into(),
+                ),
+                Some(h) => {
+                    match length_of(lengths, h) {
+                        None => tell(
+                            line,
+                            Level::Alert,
+                            Fact::LengthUnknown { h: h.to_string() },
+                            format!("G43 H{h}: the table of tool lengths has no tool {h}"),
+                        ),
+                        Some(_) => {
+                            active = Some(h);
+                            if let Some(t) = loaded.filter(|t| *t != h) {
+                                tell(
+                                line,
+                                Level::Warning,
+                                Fact::LengthOtherTool {
+                                    h: h.to_string(),
+                                    tool: t.to_string(),
+                                },
+                                format!("G43 H{h} applies the length of another tool: T{t} is loaded"),
+                            );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let Some(m) = moves.get(&line) else {
+            continue;
+        };
+        if pending && m.matters {
+            pending = false;
+            tell(
+                line,
+                Level::Alert,
+                Fact::NoLengthAfterChange,
+                "the program moves in Z or cuts after a tool change with no G43: the heights belong to the tool before".into(),
+            );
+        }
+        let depth = surface_z - m.lowest_cut;
+        let length = active
+            .or(loaded)
+            .or(selected)
+            .and_then(|n| length_of(lengths, n));
+        if let Some(length) = length {
+            if depth > length + EPS {
+                tell(
+                    line,
+                    Level::Alert,
+                    Fact::DeeperThanTool {
+                        depth: format!("{depth:.3}"),
+                        length: format!("{length:.3}"),
+                    },
+                    format!("the cut goes {depth:.3} mm below the surface, more than the {length:.3} mm of the tool: its holder would go into the material"),
+                );
+            }
+        }
+    }
 }
 
 /// A program with no move gives the checks nothing to look at: finding nothing in it is not a pass. Added only when nothing else was found.

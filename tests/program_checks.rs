@@ -5,7 +5,10 @@
 // =============================================================================
 //! The checks of the plunge feed and of how a program ends, the summary of a program and `check --json`.
 
-use eh3d_cam_debugger::checks::{check, check_json, json_string, summary, Finding, Level, Limits};
+use eh3d_cam_debugger::checks::{
+    add_machining, add_tool, check, check_json, follow, json_string, summary, Clamp, Finding,
+    Level, Limits, Machining,
+};
 use eh3d_parser_gcode::{interpret, parse, Dialect, Trace};
 use std::fs;
 use std::process::Command;
@@ -442,5 +445,178 @@ fn a_program_with_no_move_is_inconclusive_and_not_a_pass() {
     fs::write(&cfg, "inconclusive_exit_zero = perhaps\n").unwrap();
     let (code, _, err) = run(&["check", &f, "--config", &cfg]);
     assert_eq!(code, Some(2), "{err}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+// ---- drilling cycles, cutter compensation and tool lengths: errors sown on purpose ----
+
+/// The check of a program followed with what is said of the controller.
+fn followed(text: &str, limits: &Limits, machining: &Machining) -> Vec<Finding> {
+    let program = parse(text, Dialect::Grbl);
+    let followed = follow(&program, false, machining);
+    let mut findings = check(&followed.trace, limits);
+    add_machining(
+        &mut findings,
+        &program,
+        &followed,
+        limits.surface_z,
+        machining,
+    );
+    findings
+}
+
+fn tells(findings: &[Finding], what: &str) -> bool {
+    findings.iter().any(|f| f.message.contains(what))
+}
+
+#[test]
+fn a_hole_too_deep_inside_a_drilling_cycle_is_found_only_when_the_cycles_are_followed() {
+    let program = "G21 G90\nM3 S1000\nG0 Z5\nG98 G81 X10 Y10 Z-2 R1 F100\nX20\nG80\nM5\nM2\n";
+    let limits = Limits {
+        min_z: Some(-1.0),
+        ..Limits::default()
+    };
+    let without = followed(program, &limits, &Machining::default());
+    assert!(tells(&without, "could not understand"), "{without:?}");
+    assert!(!tells(&without, "below the lowest Z"), "{without:?}");
+    let cycles = Machining {
+        cycles: true,
+        ..Machining::default()
+    };
+    let with = followed(program, &limits, &cycles);
+    assert!(!tells(&with, "could not understand"), "{with:?}");
+    for line in [4, 5] {
+        assert!(
+            with.iter()
+                .any(|f| f.line == line && f.message.contains("below the lowest Z")),
+            "{line}: {with:?}"
+        );
+    }
+    // a hole that is not too deep leaves nothing to say
+    let clean = followed(program, &Limits::default(), &cycles);
+    assert!(clean.is_empty(), "{clean:?}");
+}
+
+/// The cutter of 6 mm goes 3 mm to the left of the programmed line y = 0.
+const COMPENSATED: &str = "G21 G90\nM3 S1000\nG0 X0 Y-10 Z5\nG1 Z-1 F100\nG41 D1 G1 X0 Y0 F200\nG1 X20 Y0\nG40\nG1 X20 Y-10\nM5\nM2\n";
+
+fn cutter(d: u32) -> Machining {
+    Machining {
+        cutters: vec![(d, 6.0)],
+        ..Machining::default()
+    }
+}
+
+#[test]
+fn a_clamp_in_the_compensated_path_is_found_and_the_programmed_path_alone_misses_it() {
+    let limits = Limits {
+        clamps: vec![Clamp {
+            x0: 8.0,
+            y0: 2.0,
+            x1: 12.0,
+            y1: 4.0,
+            height_mm: 5.0,
+        }],
+        ..Limits::default()
+    };
+    let without = followed(COMPENSATED, &limits, &Machining::default());
+    assert!(tells(&without, "could not understand"), "{without:?}");
+    assert!(!tells(&without, "over the clamp"), "{without:?}");
+    let with = followed(COMPENSATED, &limits, &cutter(1));
+    assert!(tells(&with, "over the clamp 1"), "{with:?}");
+    assert!(!tells(&with, "could not understand"), "{with:?}");
+    let clean = followed(COMPENSATED, &Limits::default(), &cutter(1));
+    assert!(clean.is_empty(), "{clean:?}");
+}
+
+#[test]
+fn a_compensation_that_cannot_be_followed_is_an_alert() {
+    let program = parse(COMPENSATED, Dialect::Grbl);
+    assert_eq!(follow(&program, false, &cutter(2)).refused, Some(5));
+    let f = followed(COMPENSATED, &Limits::default(), &cutter(2));
+    assert!(
+        f.iter()
+            .any(|f| f.level == Level::Alert && f.message.contains("cannot be followed")),
+        "{f:?}"
+    );
+}
+
+fn lengths(table: &[(u32, f64)]) -> Machining {
+    Machining {
+        lengths: table.to_vec(),
+        ..Machining::default()
+    }
+}
+
+#[test]
+fn the_length_offset_of_a_tool_in_the_table_is_followed_and_the_errors_sown_are_found() {
+    let good = "G21 G90\nT1 M6\nG0 G43 H1 Z5\nM3 S1000\nG1 Z-2 F100\nG0 Z5\nM5\nM2\n";
+    let table = lengths(&[(1, 30.0), (2, 30.0)]);
+    let clean = followed(good, &Limits::default(), &table);
+    assert!(clean.is_empty(), "{clean:?}");
+    // with no table the offset is not known
+    let unknown = followed(good, &Limits::default(), &Machining::default());
+    assert!(tells(&unknown, "not tracked"), "{unknown:?}");
+    for (from, to, what) in [
+        ("H1", "H3", "has no tool 3"),
+        ("H1", "H2", "another tool"),
+        ("G43 H1 ", "G43 ", "no H word"),
+        ("G43 H1 ", "", "no G43"),
+        ("G43", "G44", "G44"),
+    ] {
+        let bad = good.replace(from, to);
+        let f = followed(&bad, &Limits::default(), &table);
+        assert!(tells(&f, what), "{what}: {f:?}");
+    }
+    let short = followed(good, &Limits::default(), &lengths(&[(1, 1.5)]));
+    assert!(tells(&short, "more than the 1.500 mm"), "{short:?}");
+    let enough = followed(good, &Limits::default(), &lengths(&[(1, 2.0)]));
+    assert!(enough.is_empty(), "{enough:?}");
+}
+
+#[test]
+fn a_length_offset_before_a_compensation_does_not_stop_the_path_from_being_followed() {
+    let program = COMPENSATED.replace("G0 X0 Y-10 Z5", "G0 G43 H1 X0 Y-10 Z5");
+    let mut machining = cutter(1);
+    machining.lengths.push((1, 30.0));
+    let f = followed(&program, &Limits::default(), &machining);
+    assert!(f.is_empty(), "{f:?}");
+}
+
+#[test]
+fn a_tool_of_a_table_is_a_number_and_millimetres_and_is_written_once() {
+    let mut table = Vec::new();
+    add_tool(&mut table, " 1 , 6 ").unwrap();
+    assert_eq!(table, vec![(1, 6.0)]);
+    for bad in [
+        "1", "1,0", "1,-2", "1,1001", "x,2", "-1,2", "2,nan", "1,6,7", "100000,1",
+    ] {
+        assert!(add_tool(&mut table, bad).is_err(), "{bad}");
+    }
+    assert!(add_tool(&mut table, "1,3").unwrap_err().contains("twice"));
+    assert_eq!(table.len(), 1);
+}
+
+#[test]
+fn the_command_line_takes_the_cycles_the_cutters_and_the_lengths() {
+    let (dir, f) = program("machining", COMPENSATED);
+    let (code, out, _) = run(&["check", &f]);
+    assert_eq!(code, Some(1), "{out}");
+    let (code, out, err) = run(&["check", &f, "--cutter", "1,6", "--cycles"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    let (code, out, _) = run(&["check", &f, "--cutter", "2,6"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("cannot be followed"), "{out}");
+    // the commands with no findings do not give the programmed path for the path of the tool
+    let (code, _, err) = run(&["steps", &f, "--cutter", "2,6"]);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(err.contains("cannot be followed"), "{err}");
+    let (code, _, err) = run(&["check", &f, "--tool-length", "1,30", "--cutter", "1,6"]);
+    assert_eq!(code, Some(0), "{err}");
+    for option in ["--cutter", "--tool-length"] {
+        let (code, _, err) = run(&["check", &f, option, "one"]);
+        assert_eq!(code, Some(2), "{err}");
+        assert!(err.contains(option), "{err}");
+    }
     let _ = fs::remove_dir_all(&dir);
 }

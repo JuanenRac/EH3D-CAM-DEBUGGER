@@ -8,17 +8,14 @@
 #![forbid(unsafe_code)]
 
 use eh3d_cam_debugger::checks::{
-    add_dialect_hint, add_left_on, add_nothing_checked, check, check_json, collisions, has_alerts,
-    inconclusive_exit_zero, only_nothing_checked, parse_program, strict, summary, Clamp, Finding,
-    Level, Limits,
+    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_tool, check, check_json,
+    collisions, follow, has_alerts, inconclusive_exit_zero, only_nothing_checked, parse_program,
+    strict, summary, Clamp, Finding, Level, Limits, Machining,
 };
 use eh3d_cam_debugger::lang::{Lang, Msg};
 use eh3d_cam_debugger::server;
 use eh3d_cam_debugger::timeline::{dwell_s, format_time, timeline, Machine};
-use eh3d_parser_gcode::{
-    codes, interpret_with, read_file_limited, Dialect, InputError, InputLimits, InterpretOptions,
-    ReadError,
-};
+use eh3d_parser_gcode::{codes, read_file_limited, Dialect, InputError, InputLimits, ReadError};
 use eh3d_serverclient::Settings as LinkSettings;
 use std::env;
 use std::process::ExitCode;
@@ -39,6 +36,9 @@ Options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300, used wh
          --require-end (warn when the program does not end with M2 or M30)
          --tool-diameter MM (0, the axis of the tool alone: widens every clamp by the radius of the cutter, from 0 to 1000)
          --project PROJECT.eh3d (the clamps kept in the project join the ones of --clamp)
+         --cycles (follow the drilling cycles G81, G82 and G83 as their moves; the dwell of G82 is not in the time)  --cutter D,DIAMETER (follow G41 and G42 with that cutter, as many as needed)
+         --tool-length H,MM (the length of the tool H below its holder, as many as needed: checks G43, the tool changes and the depth of the cuts)
+         (GRBL has none of the three: say them only for a controller that has them)
 removal: --clamp and --project are tested too (a move that hits one is listed, exit code 1; the cutter of --tool is used unless --tool-diameter says another)
          --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids (rapids and moves with the spindle off carve too)  --part-z Z (a flat part at that height)  --tolerance MM (0.01)
          --strict (every warning is an alert too: exit code 1 for a cut with the spindle off, for one)
@@ -72,6 +72,8 @@ struct Options {
     config: Option<String>,
     /// Keeps the report on the EH3D server as an artifact (`--to-server`).
     to_server: bool,
+    /// What the controller can do (`--cycles`, `--cutter`, `--tool-length`).
+    machining: Machining,
 }
 
 /// The codes of an `--ignore` value, each one checked against the codes of the reader: a misspelt code would ignore nothing.
@@ -94,8 +96,14 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
     let mut max_bytes = InputLimits::default().max_bytes;
     let mut config = None;
     let mut to_server = false;
+    let mut machining = Machining::default();
     let mut i = 0;
     while i < args.len() {
+        if args[i] == "--cycles" {
+            machining.cycles = true;
+            i += 1;
+            continue;
+        }
         if args[i] == "--strict" {
             strict = true;
             i += 1;
@@ -153,6 +161,11 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
                 }
                 l.tool_diameter_mm = v;
             }
+            "--cutter" => {
+                add_tool(&mut machining.cutters, &value()?).map_err(|e| format!("--cutter: {e}"))?
+            }
+            "--tool-length" => add_tool(&mut machining.lengths, &value()?)
+                .map_err(|e| format!("--tool-length: {e}"))?,
             "--end-z" => l.end_z = Some(nums(&value()?, 1, "--end-z")?[0]),
             "--ignore" => l.ignore_codes.extend(ignored_codes(&value()?)?),
             "--max-bytes" => {
@@ -207,6 +220,7 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         max_bytes,
         config,
         to_server,
+        machining,
     })
 }
 
@@ -434,6 +448,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
         max_bytes,
         config,
         to_server,
+        machining,
     } = parse_options(&args).map_err(Fail::Usage)?;
     // the keys of the link are checked whenever a file names them, and the server is there before any work is done
     let link = if to_server {
@@ -468,19 +483,33 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             eprintln!("{note}");
         }
     }
-    let trace = interpret_with(&program, &InterpretOptions { s0_is_off: laser });
-    let tl = timeline(&trace, &machine)?;
+    let followed = follow(&program, laser, &machining);
+    // the commands that have no findings would give the programmed path as if it were the path of the tool
+    if let (Some(line), false) = (followed.refused, cmd == "check") {
+        return Err(Fail::Failed(format!(
+            "{file}: line {line}: the cutter compensation cannot be followed (check says why)"
+        )));
+    }
+    let trace = &followed.trace;
+    let tl = timeline(trace, &machine)?;
     match cmd.as_str() {
         "check" if json => {
-            let mut findings = check(&trace, &limits);
+            let mut findings = check(trace, &limits);
             add_left_on(&mut findings, &program, laser);
+            add_machining(
+                &mut findings,
+                &program,
+                &followed,
+                limits.surface_z,
+                &machining,
+            );
             add_dialect_hint(&mut findings, &program);
-            add_nothing_checked(&mut findings, &trace);
+            add_nothing_checked(&mut findings, trace);
             if strict_mode {
                 strict(&mut findings);
             }
             let mut report = check_json(
-                &trace,
+                trace,
                 tl.total_s,
                 tl.cutting_s,
                 tl.rapid_s,
@@ -511,7 +540,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                 format_time(tl.cutting_s),
                 format_time(tl.rapid_s)
             );
-            let s = summary(&trace);
+            let s = summary(trace);
             if let Some((lo, hi)) = s.extent {
                 println!(
                     "extent: X {:.3} to {:.3}, Y {:.3} to {:.3}, Z {:.3} to {:.3} mm",
@@ -538,10 +567,17 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                     format_time(tl.total_s + waits)
                 );
             }
-            let mut findings = check(&trace, &limits);
+            let mut findings = check(trace, &limits);
             add_left_on(&mut findings, &program, laser);
+            add_machining(
+                &mut findings,
+                &program,
+                &followed,
+                limits.surface_z,
+                &machining,
+            );
             add_dialect_hint(&mut findings, &program);
-            add_nothing_checked(&mut findings, &trace);
+            add_nothing_checked(&mut findings, trace);
             if strict_mode {
                 strict(&mut findings);
             }
@@ -562,7 +598,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             }
             if let Some(link) = &link {
                 let report = check_json(
-                    &trace,
+                    trace,
                     tl.total_s,
                     tl.cutting_s,
                     tl.rapid_s,
@@ -608,7 +644,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                 return Err(Fail::Usage("removal needs --stock and --tool".into()));
             };
             use eh3d_cam_debugger::job as removal_job;
-            let result = removal_job::run(&trace, &job).map_err(Fail::Failed)?;
+            let result = removal_job::run(trace, &job).map_err(Fail::Failed)?;
             // the clamps are tested with the cutter of the removal, unless --tool-diameter says another
             let diameter = if limits.tool_diameter_mm > 0.0 {
                 limits.tool_diameter_mm
@@ -618,7 +654,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             let clamps = removal_job::ClampReport {
                 clamps: limits.clamps.len(),
                 tool_diameter_mm: diameter,
-                collisions: collisions(&trace, &limits.clamps, diameter),
+                collisions: collisions(trace, &limits.clamps, diameter),
             };
             let (report, format, name) = if json {
                 let report = removal_job::report_json(&result, &clamps) + "\n";

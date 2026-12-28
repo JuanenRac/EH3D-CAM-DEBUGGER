@@ -243,6 +243,10 @@ impl App {
                 if ui.checkbox(&mut strict, Msg::Strict.tr(lang)).changed() {
                     self.win.set_strict(strict);
                 }
+                let mut cycles = self.win.cycles;
+                if ui.checkbox(&mut cycles, Msg::Cycles.tr(lang)).changed() {
+                    self.win.set_cycles(cycles);
+                }
                 self.fields_of(ui, Section::Checks);
             });
     }

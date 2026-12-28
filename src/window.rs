@@ -8,17 +8,15 @@
 //! everything that can be decided is decided here, in code that is tested.
 
 use crate::checks::{
-    add_dialect_hint, add_left_on, add_nothing_checked, check, has_alerts, parse_program, point_at,
-    strict as make_strict, widened, Clamp, Finding, Level, Limits,
+    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_tool, check, follow,
+    has_alerts, parse_program, point_at, strict as make_strict, widened, Clamp, Finding, Level,
+    Limits, Machining,
 };
 use crate::eh3dfile::{clamps_text, read_clamps};
 use crate::lang::{fill, Lang, Msg};
 use crate::timeline::{dwell_s, format_time, length, timeline, Machine, Timeline};
 use crate::viewport::Viewport;
-use eh3d_parser_gcode::{
-    codes, interpret_with, read_file_limited, Dialect, InputLimits, InterpretOptions, Motion,
-    Segment, Trace,
-};
+use eh3d_parser_gcode::{codes, read_file_limited, Dialect, InputLimits, Motion, Segment, Trace};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -42,6 +40,8 @@ pub enum Key {
     Ignore,
     Clamps,
     ToolDiameter,
+    Cutters,
+    ToolLengths,
 }
 
 /// The group of the side panel a setting belongs to.
@@ -95,6 +95,8 @@ fn default_fields() -> Vec<Field> {
         f(Key::Clamps, Msg::Clamps, Section::Limits, ""),
         f(Key::ToolDiameter, Msg::ToolDiameter, Section::Limits, "0"),
         f(Key::Ignore, Msg::Ignore, Section::Checks, ""),
+        f(Key::Cutters, Msg::Cutters, Section::Checks, ""),
+        f(Key::ToolLengths, Msg::ToolLengths, Section::Checks, ""),
     ]
 }
 
@@ -259,6 +261,8 @@ pub struct Window {
     pub dialect: Option<Dialect>,
     pub laser: bool,
     pub strict: bool,
+    /// Follow the drilling cycles (off until the person says the controller has them).
+    pub cycles: bool,
     pub program: Option<Loaded>,
     pub analysis: Option<Analysis>,
     pub pieces: Vec<Piece>,
@@ -285,6 +289,7 @@ impl Window {
             dialect: None,
             laser: false,
             strict: false,
+            cycles: false,
             program: None,
             analysis: None,
             pieces: Vec::new(),
@@ -341,6 +346,32 @@ impl Window {
             self.strict = on;
             self.mark_stale();
         }
+    }
+
+    pub fn set_cycles(&mut self, on: bool) {
+        if self.cycles != on {
+            self.cycles = on;
+            self.mark_stale();
+        }
+    }
+
+    /// A table of tools typed as NUMBER,MILLIMETRES entries separated by a semicolon.
+    fn tools(&self, key: Key) -> Result<Vec<(u32, f64)>, Status> {
+        let f = self.field(key);
+        let mut table = Vec::new();
+        for entry in f.text.split(';').map(str::trim).filter(|e| !e.is_empty()) {
+            add_tool(&mut table, entry).map_err(|_| Status::BadValue(f.label))?;
+        }
+        Ok(table)
+    }
+
+    /// What the person said of the controller.
+    pub fn machining(&self) -> Result<Machining, Status> {
+        Ok(Machining {
+            cycles: self.cycles,
+            cutters: self.tools(Key::Cutters)?,
+            lengths: self.tools(Key::ToolLengths)?,
+        })
     }
 
     fn field(&self, key: Key) -> &Field {
@@ -599,15 +630,19 @@ impl Window {
         let (parsed, read_as_marlin) =
             parse_program(&program.bytes, self.dialect, &InputLimits::default())
                 .map_err(|e| Status::Failed(format!("{}: {e}", program.name)))?;
-        let trace = interpret_with(
-            &parsed,
-            &InterpretOptions {
-                s0_is_off: self.laser,
-            },
-        );
+        let machining = self.machining()?;
+        let followed = follow(&parsed, self.laser, &machining);
+        let trace = followed.trace.clone();
         let tl = timeline(&trace, &machine).map_err(Status::Failed)?;
         let mut findings = check(&trace, &limits);
         add_left_on(&mut findings, &parsed, self.laser);
+        add_machining(
+            &mut findings,
+            &parsed,
+            &followed,
+            limits.surface_z,
+            &machining,
+        );
         add_dialect_hint(&mut findings, &parsed);
         add_nothing_checked(&mut findings, &trace);
         if self.strict {
@@ -898,7 +933,7 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eh3d_parser_gcode::parse_bytes_with;
+    use eh3d_parser_gcode::{interpret_with, parse_bytes_with, InterpretOptions};
     use std::fs;
 
     /// A plate with a rapid move sideways inside the material at the end (line 8).
