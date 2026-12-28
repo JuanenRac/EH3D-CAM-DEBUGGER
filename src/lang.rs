@@ -85,10 +85,13 @@ pub enum Msg {
     Truncated,
     DialectAuto,
     ReadAsMarlin,
+    Cycles,
+    Cutters,
+    ToolLengths,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 75] = [
+    pub const ALL: [Msg; 78] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -164,6 +167,9 @@ impl Msg {
         Msg::Truncated,
         Msg::DialectAuto,
         Msg::ReadAsMarlin,
+        Msg::Cycles,
+        Msg::Cutters,
+        Msg::ToolLengths,
     ];
 
     /// The words in the order English, Spanish, German, French, Italian, Japanese, Chinese, Portuguese.
@@ -531,6 +537,36 @@ impl Msg {
                 "工具の直径（mm、クランプの範囲を広げます）",
                 "刀具直径，mm（扩大夹具范围）",
                 "Diâmetro da ferramenta, mm (alarga as fixações)",
+            ],
+            Msg::Cycles => [
+                "Follow the drilling cycles G81, G82 and G83",
+                "Seguir los ciclos de taladrado G81, G82 y G83",
+                "Bohrzyklen G81, G82 und G83 verfolgen",
+                "Suivre les cycles de perçage G81, G82 et G83",
+                "Seguire i cicli di foratura G81, G82 e G83",
+                "ドリルサイクル G81・G82・G83 を追跡する",
+                "跟踪钻孔循环 G81、G82 和 G83",
+                "Seguir os ciclos de furação G81, G82 e G83",
+            ],
+            Msg::Cutters => [
+                "Cutters for G41/G42: D,DIAMETER in mm, separated by ;",
+                "Fresas para G41/G42: D,DIÁMETRO en mm, separadas por ;",
+                "Fräser für G41/G42: D,DURCHMESSER in mm, durch ; getrennt",
+                "Fraises pour G41/G42 : D,DIAMÈTRE en mm, séparées par ;",
+                "Frese per G41/G42: D,DIAMETRO in mm, separate da ;",
+                "G41/G42 の工具：D,直径（mm）、; で区切る",
+                "G41/G42 的刀具：D,直径（mm），以 ; 分隔",
+                "Fresas para G41/G42: D,DIÂMETRO em mm, separadas por ;",
+            ],
+            Msg::ToolLengths => [
+                "Tool lengths for G43: H,LENGTH in mm, separated by ;",
+                "Longitudes para G43: H,LONGITUD en mm, separadas por ;",
+                "Werkzeuglängen für G43: H,LÄNGE in mm, durch ; getrennt",
+                "Longueurs pour G43 : H,LONGUEUR en mm, séparées par ;",
+                "Lunghezze per G43: H,LUNGHEZZA in mm, separate da ;",
+                "G43 の工具長：H,長さ（mm）、; で区切る",
+                "G43 的刀长：H,长度（mm），以 ; 分隔",
+                "Comprimentos para G43: H,COMPRIMENTO em mm, separados por ;",
             ],
             Msg::ClampsLoaded => [
                 "Clamps of the project added: {0}",

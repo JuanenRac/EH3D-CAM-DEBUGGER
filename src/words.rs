@@ -64,6 +64,28 @@ pub enum Fact {
     },
     /// The program has no move: the checks had nothing to look at.
     NoMove,
+    /// `G41`/`G42` could not be followed with the table of cutters.
+    CompensationRefused,
+    /// `G43` with no `H` word.
+    LengthNoH,
+    /// `G43 H` of a tool that the table of lengths does not have.
+    LengthUnknown {
+        h: String,
+    },
+    /// `G43 H` of another tool than the one loaded.
+    LengthOtherTool {
+        h: String,
+        tool: String,
+    },
+    /// `G44`.
+    LengthNegative,
+    /// A move in Z or a cut after a tool change with no `G43`.
+    NoLengthAfterChange,
+    /// A cut deeper than the tool is long.
+    DeeperThanTool {
+        depth: String,
+        length: String,
+    },
 }
 
 fn language(lang: Lang) -> Language {
@@ -243,6 +265,90 @@ fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
             ],
             &[],
         ),
+        Fact::CompensationRefused => say(
+            [
+                "no se puede seguir la compensación de radio, así que el recorrido de la herramienta no se ha comprobado",
+                "die Fräserradiuskorrektur kann nicht verfolgt werden, daher wurde der Werkzeugweg nicht geprüft",
+                "la compensation de rayon ne peut pas être suivie, la trajectoire de l'outil n'a donc pas été vérifiée",
+                "la compensazione del raggio non può essere seguita, quindi il percorso dell'utensile non è stato controllato",
+                "工具径補正を追跡できないため、工具の経路は確認されていません",
+                "无法跟踪刀具半径补偿，因此未检查刀具路径",
+                "não é possível seguir a compensação de raio, por isso o percurso da ferramenta não foi verificado",
+            ],
+            &[],
+        ),
+        Fact::LengthNoH => say(
+            [
+                "G43 no tiene la palabra H: el controlador no sabe qué longitud aplicar",
+                "G43 hat kein H-Wort: die Steuerung weiß nicht, welche Länge sie anwenden soll",
+                "G43 n'a pas de mot H : le contrôleur ne sait pas quelle longueur appliquer",
+                "G43 non ha la parola H: il controllo non sa quale lunghezza applicare",
+                "G43 に H ワードがありません：制御装置はどの長さを適用するか分かりません",
+                "G43 缺少 H 字：控制器不知道应用哪个长度",
+                "G43 não tem a palavra H: o controlador não sabe que comprimento aplicar",
+            ],
+            &[],
+        ),
+        Fact::LengthUnknown { h } => say(
+            [
+                "G43 H{0}: la tabla de longitudes no tiene la herramienta {0}",
+                "G43 H{0}: die Werkzeuglängentabelle hat kein Werkzeug {0}",
+                "G43 H{0} : la table des longueurs n'a pas d'outil {0}",
+                "G43 H{0}: la tabella delle lunghezze non ha l'utensile {0}",
+                "G43 H{0}：工具長テーブルに工具 {0} がありません",
+                "G43 H{0}：刀长表中没有刀具 {0}",
+                "G43 H{0}: a tabela de comprimentos não tem a ferramenta {0}",
+            ],
+            &[h],
+        ),
+        Fact::LengthOtherTool { h, tool } => say(
+            [
+                "G43 H{0} aplica la longitud de otra herramienta: está cargada la T{1}",
+                "G43 H{0} wendet die Länge eines anderen Werkzeugs an: T{1} ist eingewechselt",
+                "G43 H{0} applique la longueur d'un autre outil : T{1} est chargé",
+                "G43 H{0} applica la lunghezza di un altro utensile: è caricato T{1}",
+                "G43 H{0} は別の工具の長さを適用します：装着中は T{1} です",
+                "G43 H{0} 应用了另一把刀具的长度：当前装载的是 T{1}",
+                "G43 H{0} aplica o comprimento de outra ferramenta: está carregada a T{1}",
+            ],
+            &[h, tool],
+        ),
+        Fact::LengthNegative => say(
+            [
+                "G44 aplica la compensación de longitud al revés: la herramienta quedaría desviada el doble de su longitud",
+                "G44 wendet die Längenkorrektur umgekehrt an: das Werkzeug läge um die doppelte Länge daneben",
+                "G44 applique la correction de longueur à l'envers : l'outil serait décalé de deux fois sa longueur",
+                "G44 applica la compensazione di lunghezza al contrario: l'utensile sarebbe spostato del doppio della sua lunghezza",
+                "G44 は工具長補正を逆向きに適用します：工具が長さの 2 倍ずれます",
+                "G44 反向应用刀长补偿：刀具会偏移两倍刀长",
+                "G44 aplica a compensação de comprimento ao contrário: a ferramenta ficaria desviada o dobro do seu comprimento",
+            ],
+            &[],
+        ),
+        Fact::NoLengthAfterChange => say(
+            [
+                "el programa mueve en Z o corta tras un cambio de herramienta sin G43: las alturas son las de la herramienta anterior",
+                "das Programm bewegt nach einem Werkzeugwechsel ohne G43 in Z oder schneidet: die Höhen gehören zum vorherigen Werkzeug",
+                "le programme se déplace en Z ou coupe après un changement d'outil sans G43 : les hauteurs sont celles de l'outil précédent",
+                "il programma si muove in Z o taglia dopo un cambio utensile senza G43: le altezze sono quelle dell'utensile precedente",
+                "工具交換後に G43 なしで Z 方向に移動または切削します：高さは前の工具のものです",
+                "换刀后未使用 G43 就进行 Z 向移动或切削：高度仍属于上一把刀具",
+                "o programa move em Z ou corta após uma troca de ferramenta sem G43: as alturas são as da ferramenta anterior",
+            ],
+            &[],
+        ),
+        Fact::DeeperThanTool { depth, length } => say(
+            [
+                "el corte baja {0} mm bajo la superficie, más que los {1} mm de la herramienta: su portaherramientas entraría en el material",
+                "der Schnitt reicht {0} mm unter die Oberfläche, mehr als die {1} mm des Werkzeugs: die Werkzeugaufnahme führe ins Material",
+                "la coupe descend de {0} mm sous la surface, plus que les {1} mm de l'outil : son porte-outil entrerait dans la matière",
+                "il taglio scende di {0} mm sotto la superficie, più dei {1} mm dell'utensile: il portautensile entrerebbe nel materiale",
+                "切削が表面から {0} mm 下がり、工具の {1} mm を超えています：ホルダーが材料に入ります",
+                "切削低于表面 {0} mm，超过刀具的 {1} mm：刀柄会进入材料",
+                "o corte desce {0} mm abaixo da superfície, mais do que os {1} mm da ferramenta: o porta-ferramentas entraria no material",
+            ],
+            &[depth, length],
+        ),
         Fact::NoEnd => say(
             [
                 "el programa no termina con M2 o M30",
@@ -355,6 +461,35 @@ mod tests {
         assert!(all.iter().any(|f| f.level == Level::Alert));
         for f in &all {
             assert!(f.fact.is_some(), "no fact for {}", f.message);
+            assert_eq!(finding_words(f, Lang::En), f.message);
+            for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
+                let words = finding_words(f, lang);
+                assert!(
+                    words != f.message && !words.contains('{'),
+                    "{lang:?}: {words} for {}",
+                    f.message
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_finding_of_the_tools_is_told_in_each_of_the_eight_languages() {
+        let mut machining = crate::checks::Machining::default();
+        machining.cutters.push((1, 6.0));
+        machining.lengths.push((1, 1.0));
+        machining.lengths.push((2, 30.0));
+        let mut all = Vec::new();
+        for text in [
+            "G21 G90\nT1 M6\nG1 Z-2 F100\nG43 H7\nG43\nG43 H2\nG44 H1\nM2\n",
+            "G21 G90\nG41 D9 G1 X5 F100\nM2\n",
+        ] {
+            let program = eh3d_parser_gcode::parse(text, Dialect::Grbl);
+            let followed = crate::checks::follow(&program, false, &machining);
+            crate::checks::add_machining(&mut all, &program, &followed, 0.0, &machining);
+        }
+        assert!(all.len() >= 7, "{all:#?}");
+        for f in &all {
             assert_eq!(finding_words(f, Lang::En), f.message);
             for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
                 let words = finding_words(f, lang);

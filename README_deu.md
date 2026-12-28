@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-camdebug`) mit 267 Tests, die auf einem Computer laufen: berechnet die Zeit eines G-Code-Programms und findet Eilgänge ins Material, Bewegungen außerhalb des Tisches, Schnitte bei stehender Spindel und Köpfe über Spannern. Es hat ein Fenster (Build mit `--features gui`), das ein G-Code-Programm öffnet, seine Bahn in 2D zeichnet, die Bewegungen Schritt für Schritt mit einer Zeilentabelle durchgeht und die Alarme und Warnungen zeigt, aber das Fenster wurde noch nicht auf einem Bildschirm angesehen; wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
+**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-camdebug`) mit 275 Tests, die auf einem Computer laufen: berechnet die Zeit eines G-Code-Programms und findet Eilgänge ins Material, Bewegungen außerhalb des Tisches, Schnitte bei stehender Spindel und Köpfe über Spannern. Es hat ein Fenster (Build mit `--features gui`), das ein G-Code-Programm öffnet, seine Bahn in 2D zeichnet, die Bewegungen Schritt für Schritt mit einer Zeilentabelle durchgeht und die Alarme und Warnungen zeigt, aber das Fenster wurde noch nicht auf einem Bildschirm angesehen; wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.1.9` |
 | Reifegrad | Funktionsfähig |
-| Tests | 267 |
+| Tests | 275 |
 | Technologie-Stack | Rust |
 | Auf echter Hardware | Nicht erprobt: nichts davon lief an einer Maschine |
 
@@ -52,7 +52,7 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 |---|---|---|
 | Kern | 🟡 | berechnet die Zeit eines G-Code-Programms und findet Eilgänge ins Material, Bewegungen außerhalb des Tisches, Schnitte bei stehender Spindel und Köpfe über Spannern; am Computer mit normalen und beschädigten Eingaben getestet, nicht mit einer Sammlung echter Dateien. |
 | Kommandozeile | 🟡 | `eh3d-camdebug` führt dieselben Funktionen wie die Bibliothek aus und gibt das Ergebnis aus; jeder Fehler kommt als Meldung mit einem Exit-Code ungleich null zurück. |
-| Tests | 🟡 | 267 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben. Dazu gehört eine Simulation mit festem Seed für eine Maschine, die das Programm ausführt und gegen den Debugger gehalten wird, mit eingespeisten Fehlern und Wiederherstellung. |
+| Tests | 🟡 | 275 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben. Dazu gehört eine Simulation mit festem Seed für eine Maschine, die das Programm ausführt und gegen den Debugger gehalten wird, mit eingespeisten Fehlern und Wiederherstellung. |
 | Sicherheit | 🟡 | Reines sicheres Rust (`forbid(unsafe_code)`): nichts gerät bei den übergebenen Dateien in Panik und ein schlechter Wert ist ein Fehler mit Begründung; keine unabhängige Prüfung. |
 | Fenster | 🟠 | Geschrieben (egui, `--features gui`): Programm öffnen oder hineinziehen, seine Bahn in 2D sehen, die Bewegungen Schritt für Schritt durchgehen oder abspielen, eine Bewegungstabelle, die Alarme und Warnungen, die Einstellungen der Maschine und die Grenzen, den Fräserdurchmesser und die Spannmittel eines Projekts; die Logik ist getestet, aber noch nicht auf einem Bildschirm angesehen. |
 | Echte Hardware | 🔴 | Nicht erprobt: nichts davon wurde an einer Maschine ausgeführt. |
@@ -99,6 +99,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer es nutzt, was es enthält u
 * **Ein Grenzwert für den Eintauchvorschub, das Programmende, eine Zusammenfassung und `--json`:** `--max-plunge MM_MIN` warnt vor einem Eintauchen (einer schneidenden Bewegung, die mindestens so weit nach unten wie entlang geht), das schneller als die Grenze ist, `--end-z Z` warnt, wenn das Programm mit dem Werkzeug unterhalb von Z endet (bei seiner letzten Bewegung), und `--require-end` warnt, wenn es nicht mit `M2` oder `M30` endet; nichts davon wird geprüft, solange es nicht verlangt wird. `check` gibt außerdem die Ausdehnung von allem, was sich bewegt hat, die Anzahl der Eilgänge, geraden Schnitte und Bögen, die vom Programm gewählten Werkzeuge und den Bereich seiner Schnittvorschübe aus, und `check --json` gibt all das, die Zeiten und jeden Befund als ein einziges JSON-Objekt für andere Programme aus, mit demselben Exit-Code. Das Fenster nimmt diese drei Grenzen noch nicht an. Nur auf einem Computer getestet.
 * **Der Fräserdurchmesser für die Spannmittel:** `--tool-diameter MM` (standardmäßig 0, von 0 bis 1000) verbreitert jedes Spannmittel auf allen Seiten um den Fräserradius, bevor eine Bewegung dagegen geprüft wird; so wird ein Fräser gefunden, der ein Spannmittel neben seiner Achse streift; mit 0 wird wie bisher nur die Werkzeugachse geprüft. Auch die Ecken werden verbreitert, deshalb kann ein Fräser gemeldet werden, der eine Ecke etwas weiter als seinen Radius entfernt passiert. Das Fenster hat ihn als Einstellung, zeichnet die verbreiterte Zone um jedes Spannmittel, und ein darin geöffnetes oder hineingezogenes `.eh3d`-Projekt fügt seine Spannmittel hinzu. Nur auf einem Computer getestet.
 * **Kollisionen mit den Spannmitteln und der Bericht eines Abtrags:** gemeldet wird jedes Spannmittel, das eine Bewegung trifft, nicht nur das erste (höchstens 8 je Bewegung). `removal` prüft die Spannmittel von `--clamp` und `--project` mit dem Fräser von `--tool` (oder `--tool-diameter`): jede Bewegung, die eines trifft, wird als Schnitt oder Eilgang aufgeführt, und der Exit-Code ist 1; `removal --json` gibt Material, Vergleich und Kollisionen als ein JSON-Objekt aus, `--strict` macht verbliebenes Material zum Alarm und `--to-server` speichert den Bericht. Nur auf einem Computer getestet.
+* **Bohrzyklen, Fräserradiuskorrektur und Werkzeuglängen, wenn die Steuerung sie kann:** nichts davon ist aktiv, ohne dass man es angibt, denn GRBL kennt keines der drei; ohne die Optionen erscheinen diese Zeilen wie bisher als Alarme. `--cycles` verfolgt `G81`, `G82` und `G83` als die Bewegungen, für die sie stehen (`G73` und `G84` bis `G89` werden weiterhin gemeldet; die Verweilzeit von `G82` zählt nicht zur Zeit). `--cutter D,DIAMETER` verfolgt `G41` und `G42` als Weg der Fräsermitte; eine Korrektur, die nicht vollständig verfolgt werden kann, ist ein Alarm, und `steps` und `removal` brechen ab, statt den programmierten Weg zu verwenden (Zyklen werden in einem solchen Programm nicht verfolgt). `--tool-length H,MM` ist die Tabelle zu `G43`: ein `G43` ohne `H`, mit einem Werkzeug, das nicht in der Tabelle steht, oder ein `G44` ist ein Alarm, die Länge eines anderen als des eingewechselten Werkzeugs eine Warnung, eine Z-Bewegung nach einem Werkzeugwechsel ohne `G43` ein Alarm, ebenso ein Schnitt, der tiefer geht als das Werkzeug lang ist. Das Fenster hat alle drei als Einstellungen. Nur auf einem Computer getestet.
 
 ## 🔒 Sicherheit und Schutz
 
@@ -124,6 +125,7 @@ eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gu
 eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --tool-diameter MM  --json  --config FILE  --to-server
+         --cycles  --cutter D,DIAMETER  --tool-length H,MM
 removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)  --clamp  --project  --tool-diameter MM  --json  --strict
 ```
 
@@ -149,7 +151,7 @@ Um ein Bild des Fensters aufzunehmen, ohne es von Hand zu öffnen, starten Sie e
 
 ## 🧪 Tests
 
-Die Suite hat 267 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
+Die Suite hat 275 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
 
 ## 🏗️ Build und Veröffentlichung
 

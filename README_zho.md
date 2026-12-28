@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-camdebug`），有 267 个在电脑上运行的测试：计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序，以 2D 绘制其路径，借助行表逐步查看每一次移动，并显示警报和警告，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-camdebug`），有 275 个在电脑上运行的测试：计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序，以 2D 绘制其路径，借助行表逐步查看每一次移动，并显示警报和警告，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.1.9` |
 | 成熟度 | 可用 |
-| 测试 | 267 |
+| 测试 | 275 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 核心 | 🟡 | 计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-camdebug` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 267 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对运行程序并与调试器对照的机器的固定种子模拟，含注入故障与恢复。 |
+| 测试 | 🟡 | 275 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对运行程序并与调试器对照的机器的固定种子模拟，含注入故障与恢复。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入程序、以 2D 查看路径、逐步或连续播放每次移动、移动表、警报和警告、机器设置和范围、铣刀直径以及项目中的夹具；其逻辑已测试，但尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -99,6 +99,7 @@ EH3D-CAM-DEBUGGER 是 EH3D Fabrication Suite 的一个程序。它以库和命�
 * **切入进给上限、程序的结束方式、摘要和 `--json`：** `--max-plunge MM_MIN` 会警告快于该上限的切入（向下移动距离不小于沿平面移动距离的切削移动），`--end-z Z` 会在程序结束时刀具低于 Z（在其最后一次移动处）时警告，`--require-end` 会在程序不以 `M2` 或 `M30` 结束时警告；除非提出要求，否则都不会检查。`check` 还会输出所有移动的范围、快速移动、直线切削和圆弧的数量、程序选择的刀具以及切削进给的范围，`check --json` 则将这些内容连同时间和每一项发现作为单个 JSON 对象输出，供其他程序使用，退出码相同。窗口暂不支持这三个上限。仅在计算机上测试过。
 * **用于夹具的铣刀直径：** `--tool-diameter MM`（默认 0，范围 0 到 1000）在用移动与夹具比对之前，把每个夹具向四周扩大一个刀具半径，因此能发现在刀轴旁边擦过夹具的铣刀；为 0 时与以前一样只测试刀具轴线。拐角也会被扩大，所以从比半径稍远处经过拐角的铣刀也可能被报告。窗口中有这一设置项，会在每个夹具周围画出扩大后的区域；在窗口中打开或拖入 `.eh3d` 项目会添加其中保存的夹具。仅在计算机上测试过。
 * **与夹具的碰撞以及去除报告：** 一次移动碰到的每个夹具都会报告，而不只是第一个（每次移动最多 8 个）。`removal` 用 `--tool` 的铣刀（或 `--tool-diameter`）检查 `--clamp` 和 `--project` 的夹具：每个碰到夹具的移动都会列出并标明是切削还是快速移动，退出码为 1；`removal --json` 以一个 JSON 对象输出材料、比较和碰撞，`--strict` 把残留材料视为警报，`--to-server` 保存报告。仅在计算机上测试过。
+* **钻孔循环、刀具半径补偿和刀长（控制器支持时）：** 不指定则一概不启用，因为 GRBL 这三项都没有；不加选项时这些行仍像以前一样作为警报。`--cycles` 按其代表的移动跟踪 `G81`、`G82` 和 `G83`（`G73` 以及 `G84` 到 `G89` 仍会报告；`G82` 的暂停不计入时间）。`--cutter D,DIAMETER` 按铣刀中心路径跟踪 `G41` 和 `G42`；无法完整跟踪的补偿是警报，`steps` 和 `removal` 会停止，而不是使用编程路径（此类程序中不跟踪循环）。`--tool-length H,MM` 是 `G43` 的刀长表：没有 `H` 的 `G43`、表中没有的刀具或 `G44` 是警报，使用了非当前装载刀具的刀长是警告，换刀后未用 `G43` 就做 Z 向移动是警报，切削深度超过刀长也是警报。窗口中也有这三项设置。仅在计算机上测试过。
 
 ## 🔒 安全与防护
 
@@ -124,6 +125,7 @@ eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gu
 eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
 options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --tool-diameter MM  --json  --config FILE  --to-server
+         --cycles  --cutter D,DIAMETER  --tool-length H,MM
 removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)  --clamp  --project  --tool-diameter MM  --json  --strict
 ```
 
@@ -149,7 +151,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 测试
 
-测试套件有 267 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 275 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
