@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The shared libraries are pinned again:** the workflows build against EH3D-COMMON v0.5.5 and EH3D-CORE-LIBS v0.2.4, and the check of the third-party notices uses the tool of EH3D-COMMON v0.5.5.
+
 ### Added
 
 - **Drilling cycles, when asked:** `--cycles` (a setting in the window) follows `G81`, `G82` and `G83` as the moves they stand for, so a hole that is too deep or passes over a clamp is found. Off by default, as GRBL has no such cycles. With the PlanetCNC dialect they are always followed, on the command line and in the window, with nothing to say or tick.
