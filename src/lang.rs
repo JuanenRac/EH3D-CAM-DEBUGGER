@@ -86,12 +86,13 @@ pub enum Msg {
     DialectAuto,
     ReadAsMarlin,
     Cycles,
+    CyclesPlanetCnc,
     Cutters,
     ToolLengths,
 }
 
 impl Msg {
-    pub const ALL: [Msg; 78] = [
+    pub const ALL: [Msg; 79] = [
         Msg::Language,
         Msg::Fit,
         Msg::Cancel,
@@ -168,6 +169,7 @@ impl Msg {
         Msg::DialectAuto,
         Msg::ReadAsMarlin,
         Msg::Cycles,
+        Msg::CyclesPlanetCnc,
         Msg::Cutters,
         Msg::ToolLengths,
     ];
@@ -547,6 +549,16 @@ impl Msg {
                 "ドリルサイクル G81・G82・G83 を追跡する",
                 "跟踪钻孔循环 G81、G82 和 G83",
                 "Seguir os ciclos de furação G81, G82 e G83",
+            ],
+            Msg::CyclesPlanetCnc => [
+                "Always followed with the PlanetCNC dialect",
+                "Con el dialecto PlanetCNC se siguen siempre",
+                "Mit dem PlanetCNC-Dialekt werden sie immer verfolgt",
+                "Toujours suivis avec le dialecte PlanetCNC",
+                "Con il dialetto PlanetCNC sono sempre seguiti",
+                "PlanetCNC 方言では常に追跡します",
+                "使用 PlanetCNC 方言时始终跟踪",
+                "Com o dialeto PlanetCNC são sempre seguidos",
             ],
             Msg::Cutters => [
                 "Cutters for G41/G42: D,DIAMETER in mm, separated by ;",

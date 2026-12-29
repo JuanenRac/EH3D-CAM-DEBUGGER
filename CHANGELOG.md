@@ -6,7 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
-- **Drilling cycles, when asked:** `--cycles` (a setting in the window) follows `G81`, `G82` and `G83` as the moves they stand for, so a hole that is too deep or passes over a clamp is found. Off by default: GRBL has no such cycles.
+- **Drilling cycles, when asked:** `--cycles` (a setting in the window) follows `G81`, `G82` and `G83` as the moves they stand for, so a hole that is too deep or passes over a clamp is found. Off by default, as GRBL has no such cycles. With the PlanetCNC dialect they are always followed, on the command line and in the window, with nothing to say or tick.
 - **Cutter compensation, with a table of cutters:** `--cutter D,DIAMETER` follows `G41` and `G42` as the path of the centre of the cutter. A compensation that cannot be followed is an alert, and `steps` and `removal` stop with exit code 1.
 - **Tool length offset, with a table of lengths:** `--tool-length H,MM` checks `G43` and `G44`, the tool that is loaded, moves in Z after a tool change with no offset and cuts deeper than the tool is long.
 
