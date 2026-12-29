@@ -6,7 +6,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
-- **The shared libraries are pinned again:** the workflows build against EH3D-COMMON v0.5.5 and EH3D-CORE-LIBS v0.2.4, and the check of the third-party notices uses the tool of EH3D-COMMON v0.5.5.
+- **The shared libraries are pinned again:** the workflows build against EH3D-COMMON v0.5.6 and EH3D-CORE-LIBS v0.2.4, and the check of the third-party notices uses the tool of EH3D-COMMON v0.5.6.
 
 ### Added
 

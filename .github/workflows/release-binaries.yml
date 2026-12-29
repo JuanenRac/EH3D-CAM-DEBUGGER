@@ -111,7 +111,7 @@ jobs:
         with:
           persist-credentials: false
           repository: JuanenRac/EH3D-COMMON
-          ref: v0.5.5
+          ref: v0.5.6
           path: EH3D-COMMON
       - name: Linux libraries of the window
         if: runner.os == 'Linux'
