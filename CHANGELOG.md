@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The workflows build against EH3D-CORE-LIBS 0.2.6, whose reader also tells of another work origin.
+
 ## [0.2.0] - Another work origin is no longer clean
 
 ### Fixed

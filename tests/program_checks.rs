@@ -6,8 +6,8 @@
 //! The checks of the plunge feed and of how a program ends, the summary of a program and `check --json`.
 
 use eh3d_cam_debugger::checks::{
-    add_machining, add_tool, check, check_json, follow, json_string, summary, Clamp, Finding,
-    Level, Limits, Machining,
+    add_machining, add_origin_changes, add_tool, check, check_json, follow, json_string, summary,
+    Clamp, Finding, Level, Limits, Machining,
 };
 use eh3d_cam_debugger::lang::Lang;
 use eh3d_cam_debugger::window::Window;
@@ -32,6 +32,22 @@ fn plunge_limit(mm_min: f64) -> Limits {
         max_plunge_mm_min: Some(mm_min),
         ..Limits::default()
     }
+}
+
+// ---- another work origin ----
+
+#[test]
+fn another_work_origin_is_told_once_although_the_reader_tells_it_too() {
+    let text = "G21\nG90\nG55\nG0 X1 Y1\nG92.1\nM2\n";
+    let limits = Limits::default();
+    let mut found = check(&trace(text), &limits);
+    add_origin_changes(&mut found, &parse(text, Dialect::Grbl), &limits);
+    let lines: Vec<usize> = found
+        .iter()
+        .filter(|f| f.message.contains("origin"))
+        .map(|f| f.line)
+        .collect();
+    assert_eq!(lines, [3, 5]);
 }
 
 // ---- the plunge ----

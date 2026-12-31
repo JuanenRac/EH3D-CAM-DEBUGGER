@@ -104,7 +104,7 @@ jobs:
         with:
           persist-credentials: false
           repository: JuanenRac/EH3D-CORE-LIBS
-          ref: v0.2.4
+          ref: v0.2.6
           path: EH3D-CORE-LIBS
       - name: Check out the sibling EH3D-COMMON (a path dependency)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
