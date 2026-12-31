@@ -269,7 +269,10 @@ pub fn strict(findings: &mut [Finding]) {
 pub fn check(trace: &Trace, limits: &Limits) -> Vec<Finding> {
     let mut out: Vec<Finding> = Vec::new();
     for d in &trace.diagnostics {
-        if limits.ignore_codes.iter().any(|c| c.as_str() == d.code) {
+        // another work origin is told by `add_origin_changes`, with what it means for the table and the clamps
+        if d.code == codes::ORIGIN_CHANGED
+            || limits.ignore_codes.iter().any(|c| c.as_str() == d.code)
+        {
             continue;
         }
         match d.severity {
