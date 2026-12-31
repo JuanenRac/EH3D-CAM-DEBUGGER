@@ -8,9 +8,10 @@
 #![forbid(unsafe_code)]
 
 use eh3d_cam_debugger::checks::{
-    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_spindle_speed, add_tool,
-    check, check_json, collisions, follow, has_alerts, inconclusive_exit_zero,
-    only_nothing_checked, parse_program, strict, summary, Clamp, Finding, Level, Limits, Machining,
+    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_origin_changes,
+    add_spindle_speed, add_tool, check, check_json, collisions, follow, has_alerts,
+    inconclusive_exit_zero, only_nothing_checked, parse_program, strict, summary, Clamp, Finding,
+    Level, Limits, Machining,
 };
 use eh3d_cam_debugger::lang::{Lang, Msg};
 use eh3d_cam_debugger::server;
@@ -497,6 +498,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             let mut findings = check(trace, &limits);
             add_spindle_speed(&mut findings, &program, trace, limits.surface_z);
             add_left_on(&mut findings, &program, laser);
+            add_origin_changes(&mut findings, &program, &limits);
             add_machining(
                 &mut findings,
                 &program,
@@ -571,6 +573,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             let mut findings = check(trace, &limits);
             add_spindle_speed(&mut findings, &program, trace, limits.surface_z);
             add_left_on(&mut findings, &program, laser);
+            add_origin_changes(&mut findings, &program, &limits);
             add_machining(
                 &mut findings,
                 &program,
@@ -679,7 +682,31 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                     ],
                 )?;
             }
-            Ok(removal_job::report_exit_code(&result, &clamps, strict_mode))
+            // the stock is placed from the origin in force: a program that changes it is not the job that was carved
+            let mut origin = Vec::new();
+            // (the stock is something to compare the positions with, as a table is)
+            let against = Limits {
+                table: Some((0.0, 0.0)),
+                ..limits.clone()
+            };
+            add_origin_changes(&mut origin, &program, &against);
+            if strict_mode {
+                strict(&mut origin);
+            }
+            for f in &origin {
+                eprintln!(
+                    "{} line {}: {}",
+                    if f.level == Level::Alert {
+                        "ALERT  "
+                    } else {
+                        "warning"
+                    },
+                    f.line,
+                    f.message
+                );
+            }
+            let code = removal_job::report_exit_code(&result, &clamps, strict_mode);
+            Ok(if has_alerts(&origin) { 1 } else { code })
         }
         other => Err(Fail::Usage(format!("{other}: unknown command (see help)"))),
     }

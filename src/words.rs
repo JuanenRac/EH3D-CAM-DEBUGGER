@@ -59,6 +59,14 @@ pub enum Fact {
         end: String,
     },
     NoEnd,
+    /// `G55` to `G59`: the positions are measured from another work origin.
+    OtherOrigin {
+        system: String,
+    },
+    /// `G92.1` or `G92.2`.
+    OffsetCancelled {
+        code: String,
+    },
     /// A wait (`G4`) or a pause (`M0`, `M1`) with the laser on at constant power.
     LaserSpot {
         pause: bool,
@@ -377,6 +385,30 @@ fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
             ],
             &[depth, length],
         ),
+        Fact::OtherOrigin { system } => say(
+            [
+                "selecciona el origen de trabajo {0}: las posiciones se comprueban tal como están escritas, desde otro origen que G54",
+                "es wird der Werkstücknullpunkt {0} gewählt: die Positionen werden wie geschrieben geprüft, von einem anderen Nullpunkt als G54 aus",
+                "sélectionne l'origine pièce {0} : les positions sont vérifiées telles qu'écrites, depuis une autre origine que G54",
+                "seleziona l'origine di lavoro {0}: le posizioni sono controllate come scritte, da un'origine diversa da G54",
+                "ワーク原点 {0} を選択しています：位置は書かれたとおりに確認されますが、G54 とは別の原点からになります",
+                "选择了工件原点 {0}：位置按所写内容检查，但原点与 G54 不同",
+                "seleciona a origem de trabalho {0}: as posições são verificadas como estão escritas, a partir de outra origem que não a G54",
+            ],
+            &[system],
+        ),
+        Fact::OffsetCancelled { code } => say(
+            [
+                "{0} anula el desplazamiento de G92: la máquina puede moverse desde un origen distinto del comprobado",
+                "{0} hebt die Verschiebung von G92 auf: die Maschine fährt möglicherweise von einem anderen Nullpunkt aus als dem geprüften",
+                "{0} annule le décalage de G92 : la machine peut se déplacer depuis une autre origine que celle vérifiée",
+                "{0} annulla lo spostamento di G92: la macchina può muoversi da un'origine diversa da quella controllata",
+                "{0} は G92 のオフセットを取り消します：機械は確認した原点とは別の原点から動く可能性があります",
+                "{0} 取消 G92 的偏移：机器的移动原点可能与检查时使用的不同",
+                "{0} anula o desvio de G92: a máquina pode mover-se a partir de uma origem diferente da verificada",
+            ],
+            &[code],
+        ),
         Fact::NoEnd => say(
             [
                 "el programa no termina con M2 o M30",
@@ -444,8 +476,8 @@ fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
 mod tests {
     use super::*;
     use crate::checks::{
-        add_dialect_hint, add_left_on, add_spindle_speed, check, parse_program, Clamp, Level,
-        Limits,
+        add_dialect_hint, add_left_on, add_origin_changes, add_spindle_speed, check, parse_program,
+        Clamp, Level, Limits,
     };
     use eh3d_parser_gcode::{Dialect, InputLimits};
 
@@ -461,6 +493,7 @@ mod tests {
         add_dialect_hint(&mut out, &program);
         add_spindle_speed(&mut out, &program, &trace, limits.surface_z);
         add_left_on(&mut out, &program, laser);
+        add_origin_changes(&mut out, &program, limits);
         out
     }
 
@@ -490,6 +523,17 @@ mod tests {
         for speed in ["G21 G90\nM3\nG1 Z-1 F50\n", "G21 G90\nM3 S0\nG1 Z-1 F50\n"] {
             all.extend(findings_of(speed, &Limits::default(), false));
         }
+        all.extend(findings_of(
+            "G21 G90\nG55\nG92.1\nG0 Z1\nM2\n",
+            &limits,
+            false,
+        ));
+        assert!(all
+            .iter()
+            .any(|f| matches!(f.fact, Some(Fact::OtherOrigin { .. }))));
+        assert!(all
+            .iter()
+            .any(|f| matches!(f.fact, Some(Fact::OffsetCancelled { .. }))));
         assert!(all.len() >= 12, "{all:#?}");
         assert!(all.iter().any(|f| f.level == Level::Alert));
         for f in &all {

@@ -971,3 +971,68 @@ fn a_cut_with_the_spindle_at_no_speed_is_never_clean() {
         assert_eq!(c, Some(0), "{text}\n{o}");
     }
 }
+
+#[test]
+fn a_program_that_selects_another_work_origin_is_never_clean() {
+    let check_of = |name: &str, code: &str, more: &[&str]| {
+        let text = format!("G21 G90 {code}\nG0 X10 Y10 Z5\nM3 S1000\nG1 Z-1 F100\nM5\nM2\n");
+        let file = program_file(name, &text);
+        let mut args = vec!["check", file.to_str().unwrap()];
+        args.extend_from_slice(more);
+        camdebug(&args)
+    };
+    // G54 is the origin a controller starts with: it is not a finding
+    let (c, o, _) = check_of("g54.nc", "G54", &["--table", "100,100"]);
+    assert_eq!(c, Some(0), "{o}");
+    for system in ["G55", "G56", "G57", "G58", "G59"] {
+        // with nothing to compare the positions with it is a warning
+        let (c, o, _) = check_of("work.nc", system, &[]);
+        assert_eq!(c, Some(3), "{system}: {o}");
+        assert!(
+            o.contains(&format!(
+                "warning line 1: it selects the work origin {system}"
+            )),
+            "{o}"
+        );
+        // with a table or a clamp the check of the positions cannot be trusted
+        for more in [["--table", "100,100"], ["--clamp", "50,50,60,60,5"]] {
+            let (c, o, _) = check_of("work_checked.nc", system, &more);
+            assert_eq!(c, Some(1), "{system} {more:?}: {o}");
+            assert!(
+                o.contains(&format!(
+                    "ALERT   line 1: it selects the work origin {system}"
+                )),
+                "{o}"
+            );
+        }
+    }
+    for code in ["G92.1", "G92.2"] {
+        let (c, o, _) = check_of("cleared.nc", code, &["--table", "100,100"]);
+        assert_eq!(c, Some(3), "{code}: {o}");
+        assert!(
+            o.contains(&format!("warning line 1: {code} cancels the offset of G92")),
+            "{o}"
+        );
+    }
+}
+
+#[test]
+fn a_removal_from_a_stock_with_another_work_origin_does_not_pass() {
+    let removal_of = |name: &str, system: &str| {
+        let text = format!("G21 G90 {system}\nG0 X5 Y5 Z5\nM3 S1000\nG1 Z-1 F100\nM5\nM2\n");
+        let file = program_file(name, &text);
+        camdebug(&[
+            "removal",
+            file.to_str().unwrap(),
+            "--stock",
+            "0,0,20,20,0,-5",
+            "--tool",
+            "2",
+        ])
+    };
+    let (c, o, e) = removal_of("removal_g54.nc", "G54");
+    assert_eq!(c, Some(0), "{o}{e}");
+    let (c, o, e) = removal_of("removal_g55.nc", "G55");
+    assert_eq!(c, Some(1), "{o}{e}");
+    assert!(e.contains("it selects the work origin G55"), "{e}");
+}

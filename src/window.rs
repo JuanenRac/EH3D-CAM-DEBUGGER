@@ -8,9 +8,9 @@
 //! everything that can be decided is decided here, in code that is tested.
 
 use crate::checks::{
-    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_spindle_speed, add_tool,
-    check, follow, has_alerts, parse_program, point_at, strict as make_strict, widened, Clamp,
-    Finding, Level, Limits, Machining,
+    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_origin_changes,
+    add_spindle_speed, add_tool, check, follow, has_alerts, parse_program, point_at,
+    strict as make_strict, widened, Clamp, Finding, Level, Limits, Machining,
 };
 use crate::eh3dfile::{clamps_text, read_clamps};
 use crate::lang::{fill, Lang, Msg};
@@ -642,6 +642,7 @@ impl Window {
         let mut findings = check(&trace, &limits);
         add_spindle_speed(&mut findings, &parsed, &trace, limits.surface_z);
         add_left_on(&mut findings, &parsed, self.laser);
+        add_origin_changes(&mut findings, &parsed, &limits);
         add_machining(
             &mut findings,
             &parsed,

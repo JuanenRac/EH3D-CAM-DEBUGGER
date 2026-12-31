@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **A program that selects another work origin is no longer clean (changes what `check` and `removal` give):** `G55` to `G59` passed with no word said, although the machine moves from another point. They are now a warning (exit code 3), and an alert (exit code 1) with `--table`, a clamp or the stock of `removal`, which says it on the error output. `G92.1` and `G92.2` are warnings.
 - **A cut with the spindle at speed 0 is no longer clean (changes what `check` gives):** only the `M3` or `M4` was looked at, never the speed. Cutting with `S0` written is an alert (exit code 1), and cutting with `M3` or `M4` before any `S` is a warning (exit code 3; 1 with `--strict`), as GRBL leaves the spindle stopped then.
 
 ### Changed

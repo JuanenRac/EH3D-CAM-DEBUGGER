@@ -550,6 +550,48 @@ pub fn add_spindle_speed(
     findings.dedup_by(|a, b| a.line == b.line && a.message == b.message);
 }
 
+/// Adds what the moves cannot show: the program changes the origin its positions are measured from. A work coordinate system other than
+/// `G54` (`G55` to `G59`) is an alert when there is a table or a clamp to compare the positions with, as they are then measured from another
+/// point, and a warning otherwise. `G92.1` and `G92.2`, which cancel the offset of `G92`, are warnings. Each is told once, at its first line.
+pub fn add_origin_changes(findings: &mut Vec<Finding>, program: &Program, limits: &Limits) {
+    let level = if limits.table.is_some() || !limits.clamps.is_empty() {
+        Level::Alert
+    } else {
+        Level::Warning
+    };
+    let mut told: Vec<f64> = Vec::new();
+    for block in &program.blocks {
+        for word in &block.words {
+            if word.letter != 'G' || told.contains(&word.value) {
+                continue;
+            }
+            let (level, fact, message) = if [55.0, 56.0, 57.0, 58.0, 59.0].contains(&word.value) {
+                let system = format!("G{}", word.value);
+                let message = format!("it selects the work origin {system}: the positions are checked as written, from another origin than G54");
+                (level, Fact::OtherOrigin { system }, message)
+            } else if [92.1, 92.2].contains(&word.value) {
+                let code = format!("G{}", word.value);
+                let message = format!("{code} cancels the offset of G92: the machine may move from another origin than the one checked");
+                (Level::Warning, Fact::OffsetCancelled { code }, message)
+            } else {
+                continue;
+            };
+            told.push(word.value);
+            findings.push(Finding {
+                line: block.line,
+                level,
+                fact: Some(fact),
+                message,
+            });
+        }
+        // nothing after the end of the program is run
+        if has_word(block, 'M', 2.0) || has_word(block, 'M', 30.0) {
+            break;
+        }
+    }
+    findings.sort_by_key(|f| f.line);
+}
+
 /// Adds what the moves alone do not show: a spindle or a laser that is on where nothing moves. At the end of a program with no `M5`, `M2` or `M30` it stays on (an alert for a
 /// laser, a warning for a spindle). With `laser`, a wait (`G4`) or a pause (`M0`, `M1`) at constant power (`M3` with `S` above 0) burns one spot and is an alert.
 pub fn add_left_on(findings: &mut Vec<Finding>, program: &Program, laser: bool) {
