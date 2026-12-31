@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.0] - Another work origin is no longer clean
+
 ### Fixed
 
 - **A program that selects another work origin is no longer clean (changes what `check` and `removal` give):** `G55` to `G59` passed with no word said, although the machine moves from another point. They are now a warning (exit code 3), and an alert (exit code 1) with `--table`, a clamp or the stock of `removal`, which says it on the error output. `G92.1` and `G92.2` are warnings.
