@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-camdebug`) con 277 test eseguiti su un computer: calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti. Ha una finestra (compilata con `--features gui`) che apre un programma G-code, ne disegna il percorso in 2D, scorre i movimenti passo passo con una tabella delle righe e mostra allarmi e avvisi, ma la finestra non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
+**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-camdebug`) con 279 test eseguiti su un computer: calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti. Ha una finestra (compilata con `--features gui`) che apre un programma G-code, ne disegna il percorso in 2D, scorre i movimenti passo passo con una tabella delle righe e mostra allarmi e avvisi, ma la finestra non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versione | `0.1.9` |
 | Maturità | Funzionale |
-| Test | 277 |
+| Test | 279 |
 | Stack tecnologico | Rust |
 | Su hardware reale | Non provato: nulla di questo ha girato su una macchina |
 
@@ -52,7 +52,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 |---|---|---|
 | Nucleo | 🟡 | calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti; provato su un computer con input normali e danneggiati, non con una raccolta di file reali. |
 | Riga di comando | 🟡 | `eh3d-camdebug` esegue le stesse funzioni della libreria e stampa il risultato; ogni errore torna come messaggio e codice di uscita diverso da zero. |
-| Test | 🟡 | 277 test passano (`cargo test`), con casi normali, casi limite e input danneggiati. Includono una simulazione a seme fisso di una macchina che esegue il programma e viene confrontata con il debugger, con guasti iniettati e ripristino. |
+| Test | 🟡 | 279 test passano (`cargo test`), con casi normali, casi limite e input danneggiati. Includono una simulazione a seme fisso di una macchina che esegue il programma e viene confrontata con il debugger, con guasti iniettati e ripristino. |
 | Sicurezza | 🟡 | Rust sicuro e semplice (`forbid(unsafe_code)`): nulla va in panico con i file ricevuti e un valore errato è un errore con il suo motivo; nessuna revisione indipendente. |
 | Finestra | 🟠 | Scritta (egui, `--features gui`): aprire o trascinare un programma, vederne il percorso in 2D, scorrere i movimenti passo passo o riprodurli, una tabella dei movimenti, allarmi e avvisi, le impostazioni della macchina e i limiti, il diametro della fresa e i bloccaggi di un progetto; la sua logica è testata, ma non è ancora stata vista su uno schermo. |
 | Hardware reale | 🔴 | Non provato: nulla di questo è stato eseguito su una macchina. |
@@ -62,7 +62,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 
 * **Il tempo** (`src/timeline.rs`): ogni movimento è un trapezio di velocità da fermo a fermo con l'accelerazione e la velocità rapida della macchina; gli archi si misurano lungo l'arco, un taglio senza avanzamento ne usa uno predefinito e il totale si divide in taglio e rapido. È un limite superiore: un controllore reale non si ferma tra i movimenti. Le attese di `G4` (`P` in secondi, in millisecondi in Marlin con `S` in secondi) non sono movimenti e vengono sommate a parte.
 * **La rimozione di materiale** (`src/removal.rs`): il grezzo è una griglia di celle che tengono ciascuna l'altezza del materiale rimasto, e ogni movimento di taglio del programma la scolpisce con la forma piana, sferica o a V della fresa (un modello a due dimensioni e mezzo: nessun sottosquadro e nessun gambo). Il risultato è confrontato con un pezzo sulla stessa griglia e dice cosa resta da tagliare e cosa è stato tagliato troppo in profondità. La griglia, i punti dei percorsi e il lavoro hanno un limite, e un programma che ne richiede di più è rifiutato. Non ha ancora una vista 3D (la finestra non lo mostra) e non è stato confrontato con un taglio reale. Il comando `removal` lo calcola per un pezzo piano, e i bloccaggi di un lavoro possono essere tenuti in un progetto (`src/job.rs`, `src/eh3dfile.rs`).
-* **Gli avvisi** (`src/checks.rs`): un movimento rapido (G0) nel materiale o di lato sotto la superficie, un movimento fuori dal piano, una Z sotto la più bassa della macchina e una testa che passa sopra un morsetto sotto la sua altezza sono allarmi (codice di uscita 1); un taglio a mandrino fermo, un taglio senza avanzamento e un avanzamento sopra un limite sono avvertenze. Un movimento rettilineo viene verificato esattamente contro ogni staffa, quindi si trova anche una staffa più sottile di qualsiasi passo. Un programma senza movimenti non lascia nulla da controllare: non è `no findings` ma un avviso che il controllo è non conclusivo (codice di uscita 3; 1 con `--strict`). `inconclusive_exit_zero = yes` nel file di `--config` chiude con 0 un controllo di questo tipo, e l'output lo dice ancora.
+* **Gli avvisi** (`src/checks.rs`): un movimento rapido (G0) nel materiale o di lato sotto la superficie, un movimento fuori dal piano, una Z sotto la più bassa della macchina e una testa che passa sopra un morsetto sotto la sua altezza sono allarmi (codice di uscita 1); un taglio a mandrino fermo, un taglio senza avanzamento e un avanzamento sopra un limite sono avvertenze. Un movimento rettilineo viene verificato esattamente contro ogni staffa, quindi si trova anche una staffa più sottile di qualsiasi passo. Un programma senza movimenti non lascia nulla da controllare: non è `no findings` ma un avviso che il controllo è non conclusivo (codice di uscita 3; 1 con `--strict`). `inconclusive_exit_zero = yes` nel file di `--config` chiude con 0 un controllo di questo tipo, e l'output lo dice ancora. Anche un taglio con `M3` o `M4` attivo e la velocità scritta 0 (`S0`) è un allarme; se non è ancora stata data nessuna `S` è un'avvertenza, perché GRBL lascia allora il mandrino fermo.
 * **Mandrino o laser lasciato acceso:** un programma che termina così, senza `M5`, `M2` o `M30`, è un avviso (un allarme con `--laser`); con `--laser`, un'attesa (`G4`) o una pausa (`M0`, `M1`) a potenza costante (`M3`) è un allarme.
 * **Ciò che il lettore non ha capito** (compensazione del raggio, cicli fissi, una riga danneggiata) appare come allarme con la sua riga, così un programma letto male non è mai dato per pulito.
 * **Archi, `--strict` e codici che spostano l'origine:** i limiti del piano e i morsetti sono verificati lungo l'arco di un G2 o G3, non lungo la sua corda; `--strict` trasforma ogni avviso in allarme (codice di uscita 1), per un flusso che usa il codice di uscita come barriera prima della macchina; un programma con G92, G53, G28, G30 o G10 viene segnalato invece di passare per pulito.
@@ -151,7 +151,7 @@ Per fare un'immagine della finestra senza aprirla a mano, eseguila con `--shot F
 
 ## 🧪 Test
 
-La suite ha 277 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
+La suite ha 279 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilazione e rilascio
 

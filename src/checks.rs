@@ -505,6 +505,51 @@ pub fn add_dialect_hint(findings: &mut [Finding], program: &Program) {
     }
 }
 
+/// Adds what [`check`] cannot tell from the moves alone: a cut with `M3` or `M4` in force and the speed at 0, where the spindle does not turn. It is an alert when the program wrote
+/// that speed (`S0`), and a warning when no `S` has been given by that line: GRBL leaves the spindle at 0 then, another controller may keep the speed of an earlier job. In the laser mode
+/// `S0` is the laser off, which [`check`] tells as a cut with the spindle off.
+pub fn add_spindle_speed(
+    findings: &mut Vec<Finding>,
+    program: &Program,
+    trace: &Trace,
+    surface_z: f64,
+) {
+    // the first line with a speed the reader takes (a negative one is ignored by it)
+    let given = program
+        .blocks
+        .iter()
+        .find(|b| b.get('S').is_some_and(|s| s >= 0.0))
+        .map(|b| b.line);
+    for s in &trace.segments {
+        let cuts = !matches!(s.motion, Motion::Rapid) && s.from.z.min(s.to.z) < surface_z - EPS;
+        if !cuts || !s.spindle_on || s.spindle_speed > 0.0 {
+            continue;
+        }
+        let (level, fact, message) = if given.is_some_and(|line| line <= s.line) {
+            (
+                Level::Alert,
+                Fact::SpeedZero,
+                "it cuts with the spindle at speed 0 (S0)",
+            )
+        } else {
+            (
+                Level::Warning,
+                Fact::NoSpeed,
+                "it cuts with no spindle speed: M3 or M4 with no S leaves the spindle stopped in GRBL",
+            )
+        };
+        findings.push(Finding {
+            line: s.line,
+            level,
+            fact: Some(fact),
+            message: message.into(),
+        });
+    }
+    // in the order of the program; one line that is many moves (a drilling cycle) says it once
+    findings.sort_by_key(|f| f.line);
+    findings.dedup_by(|a, b| a.line == b.line && a.message == b.message);
+}
+
 /// Adds what the moves alone do not show: a spindle or a laser that is on where nothing moves. At the end of a program with no `M5`, `M2` or `M30` it stays on (an alert for a
 /// laser, a warning for a spindle). With `laser`, a wait (`G4`) or a pause (`M0`, `M1`) at constant power (`M3` with `S` above 0) burns one spot and is an alert.
 pub fn add_left_on(findings: &mut Vec<Finding>, program: &Program, laser: bool) {

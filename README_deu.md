@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-camdebug`) mit 277 Tests, die auf einem Computer laufen: berechnet die Zeit eines G-Code-Programms und findet Eilgänge ins Material, Bewegungen außerhalb des Tisches, Schnitte bei stehender Spindel und Köpfe über Spannern. Es hat ein Fenster (Build mit `--features gui`), das ein G-Code-Programm öffnet, seine Bahn in 2D zeichnet, die Bewegungen Schritt für Schritt mit einer Zeilentabelle durchgeht und die Alarme und Warnungen zeigt, aber das Fenster wurde noch nicht auf einem Bildschirm angesehen; wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
+**Ehrlichkeitscheck - was heute wirklich läuft:** eine Rust-Bibliothek und ein Kommandozeilenprogramm (`eh3d-camdebug`) mit 279 Tests, die auf einem Computer laufen: berechnet die Zeit eines G-Code-Programms und findet Eilgänge ins Material, Bewegungen außerhalb des Tisches, Schnitte bei stehender Spindel und Köpfe über Spannern. Es hat ein Fenster (Build mit `--features gui`), das ein G-Code-Programm öffnet, seine Bahn in 2D zeichnet, die Bewegungen Schritt für Schritt mit einer Zeilentabelle durchgeht und die Alarme und Warnungen zeigt, aber das Fenster wurde noch nicht auf einem Bildschirm angesehen; wurde an keiner Maschine ausprobiert und nicht an einer Sammlung echter Dateien geprüft.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.1.9` |
 | Reifegrad | Funktionsfähig |
-| Tests | 277 |
+| Tests | 279 |
 | Technologie-Stack | Rust |
 | Auf echter Hardware | Nicht erprobt: nichts davon lief an einer Maschine |
 
@@ -52,7 +52,7 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 |---|---|---|
 | Kern | 🟡 | berechnet die Zeit eines G-Code-Programms und findet Eilgänge ins Material, Bewegungen außerhalb des Tisches, Schnitte bei stehender Spindel und Köpfe über Spannern; am Computer mit normalen und beschädigten Eingaben getestet, nicht mit einer Sammlung echter Dateien. |
 | Kommandozeile | 🟡 | `eh3d-camdebug` führt dieselben Funktionen wie die Bibliothek aus und gibt das Ergebnis aus; jeder Fehler kommt als Meldung mit einem Exit-Code ungleich null zurück. |
-| Tests | 🟡 | 277 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben. Dazu gehört eine Simulation mit festem Seed für eine Maschine, die das Programm ausführt und gegen den Debugger gehalten wird, mit eingespeisten Fehlern und Wiederherstellung. |
+| Tests | 🟡 | 279 Tests bestehen (`cargo test`), mit Normalfällen, Grenzfällen und beschädigten Eingaben. Dazu gehört eine Simulation mit festem Seed für eine Maschine, die das Programm ausführt und gegen den Debugger gehalten wird, mit eingespeisten Fehlern und Wiederherstellung. |
 | Sicherheit | 🟡 | Reines sicheres Rust (`forbid(unsafe_code)`): nichts gerät bei den übergebenen Dateien in Panik und ein schlechter Wert ist ein Fehler mit Begründung; keine unabhängige Prüfung. |
 | Fenster | 🟠 | Geschrieben (egui, `--features gui`): Programm öffnen oder hineinziehen, seine Bahn in 2D sehen, die Bewegungen Schritt für Schritt durchgehen oder abspielen, eine Bewegungstabelle, die Alarme und Warnungen, die Einstellungen der Maschine und die Grenzen, den Fräserdurchmesser und die Spannmittel eines Projekts; die Logik ist getestet, aber noch nicht auf einem Bildschirm angesehen. |
 | Echte Hardware | 🔴 | Nicht erprobt: nichts davon wurde an einer Maschine ausgeführt. |
@@ -62,7 +62,7 @@ Jede Zeile ist ein Teil dieses Repositorys, und die Ampel sagt, wie weit er heut
 
 * **Die Zeit** (`src/timeline.rs`): Jede Bewegung ist ein Geschwindigkeitstrapez von Ruhe zu Ruhe mit Beschleunigung und Eilganggeschwindigkeit der Maschine; Bögen werden entlang des Bogens gemessen, ein Schnitt ohne Vorschub nutzt einen Standardwert, und die Summe wird in Schnitt und Eilgang geteilt. Das ist eine Obergrenze: eine echte Steuerung hält zwischen Bewegungen nicht an. Die Wartezeiten von `G4` (`P` in Sekunden, in Marlin in Millisekunden mit `S` in Sekunden) sind keine Bewegungen und werden getrennt addiert.
 * **Der Materialabtrag** (`src/removal.rs`): das Rohteil ist ein Raster aus Zellen, die je die Höhe des verbliebenen Materials halten, und jede Schneidbewegung des Programms schneidet es mit der flachen, kugeligen oder V-förmigen Form des Fräsers aus (ein Modell von zweieinhalb Dimensionen: keine Hinterschneidung und kein Schaft). Das Ergebnis wird mit einem Teil im selben Raster verglichen und sagt, was noch zu schneiden ist und was zu tief geschnitten wurde. Das Raster, die Punkte der Bahnen und die Arbeit sind begrenzt, und ein Programm, das mehr braucht, wird abgelehnt. Es hat noch keine 3D-Ansicht (das Fenster zeigt es nicht) und wurde nicht mit einem echten Schnitt verglichen. Der Befehl `removal` rechnet es für ein ebenes Teil aus, und die Spannmittel eines Auftrags lassen sich in einem Projekt ablegen (`src/job.rs`, `src/eh3dfile.rs`).
-* **Die Alarme** (`src/checks.rs`): ein Eilgang ins Material oder seitlich unter der Oberfläche, eine Bewegung außerhalb des Tisches, ein Z unter dem tiefsten der Maschine und ein Kopf, der unter ihrer Höhe über einen Spanner fährt, sind Alarme (Exit-Code 1); ein Schnitt bei stehender Spindel, ein Schnitt ohne Vorschub und ein Vorschub über einem Limit sind Warnungen. Eine gerade Bewegung wird exakt gegen jede Spannpratze geprüft, sodass auch eine Pratze gefunden wird, die dünner ist als jede Schrittweite. Ein Programm ohne Bewegung gibt den Prüfungen nichts zu prüfen: Es heißt nicht `no findings`, sondern es kommt eine Warnung, dass die Prüfung nicht schlüssig ist (Exitcode 3; 1 mit `--strict`). `inconclusive_exit_zero = yes` in der Datei von `--config` beendet eine solche Prüfung mit 0, und die Ausgabe sagt es weiterhin.
+* **Die Alarme** (`src/checks.rs`): ein Eilgang ins Material oder seitlich unter der Oberfläche, eine Bewegung außerhalb des Tisches, ein Z unter dem tiefsten der Maschine und ein Kopf, der unter ihrer Höhe über einen Spanner fährt, sind Alarme (Exit-Code 1); ein Schnitt bei stehender Spindel, ein Schnitt ohne Vorschub und ein Vorschub über einem Limit sind Warnungen. Eine gerade Bewegung wird exakt gegen jede Spannpratze geprüft, sodass auch eine Pratze gefunden wird, die dünner ist als jede Schrittweite. Ein Programm ohne Bewegung gibt den Prüfungen nichts zu prüfen: Es heißt nicht `no findings`, sondern es kommt eine Warnung, dass die Prüfung nicht schlüssig ist (Exitcode 3; 1 mit `--strict`). `inconclusive_exit_zero = yes` in der Datei von `--config` beendet eine solche Prüfung mit 0, und die Ausgabe sagt es weiterhin. Ein Schnitt mit aktivem `M3` oder `M4` und der Drehzahl 0 (`S0`) ist ebenfalls ein Alarm; wurde noch kein `S` angegeben, ist es eine Warnung, denn in GRBL steht die Spindel dann.
 * **Eingeschaltete Spindel oder Laser:** Ein Programm, das damit und ohne `M5`, `M2` oder `M30` endet, ist eine Warnung (mit `--laser` ein Alarm); mit `--laser` ist ein Warten (`G4`) oder eine Pause (`M0`, `M1`) bei konstanter Leistung (`M3`) ein Alarm.
 * **Was der Leser nicht verstand** (Radiuskorrektur, Bohrzyklen, eine beschädigte Zeile), erscheint als Alarm mit seiner Zeile, sodass ein falsch gelesenes Programm nie als sauber gilt.
 * **Bögen, `--strict` und die Codes, die den Nullpunkt verschieben:** Tischgrenzen und Spannpratzen werden entlang des Bogens eines G2 oder G3 geprüft, nicht entlang seiner Sehne; `--strict` macht jede Warnung zum Alarm (Exit-Code 1), für einen Ablauf, der den Exit-Code als Schranke vor der Maschine nutzt; ein Programm mit G92, G53, G28, G30 oder G10 wird gemeldet, statt als sauber durchzugehen.
@@ -151,7 +151,7 @@ Um ein Bild des Fensters aufzunehmen, ohne es von Hand zu öffnen, starten Sie e
 
 ## 🧪 Tests
 
-Die Suite hat 277 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
+Die Suite hat 279 Tests (`cargo test`, in der CI unter Windows und Linux). Sie prüfen Normalfälle, Grenzfälle und beschädigte Eingaben: leere Dateien, Datenmüll und abgeschnittene Dateien lösen nie eine Panik aus. Die CI führt außerdem `cargo fmt --check`, `cargo clippy` mit Warnungen als Fehlern und `python -I tools/ci_validate.py` aus.
 
 ## 🏗️ Build und Veröffentlichung
 

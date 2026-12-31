@@ -8,9 +8,9 @@
 //! everything that can be decided is decided here, in code that is tested.
 
 use crate::checks::{
-    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_tool, check, follow,
-    has_alerts, parse_program, point_at, strict as make_strict, widened, Clamp, Finding, Level,
-    Limits, Machining,
+    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_spindle_speed, add_tool,
+    check, follow, has_alerts, parse_program, point_at, strict as make_strict, widened, Clamp,
+    Finding, Level, Limits, Machining,
 };
 use crate::eh3dfile::{clamps_text, read_clamps};
 use crate::lang::{fill, Lang, Msg};
@@ -640,6 +640,7 @@ impl Window {
         let trace = followed.trace.clone();
         let tl = timeline(&trace, &machine).map_err(Status::Failed)?;
         let mut findings = check(&trace, &limits);
+        add_spindle_speed(&mut findings, &parsed, &trace, limits.surface_z);
         add_left_on(&mut findings, &parsed, self.laser);
         add_machining(
             &mut findings,
@@ -1194,6 +1195,15 @@ mod tests {
         assert!(w.analyse());
         assert_eq!(w.exit_code(), Some(1));
         assert_eq!(w.analysis.as_ref().unwrap().warnings(), 0);
+    }
+
+    #[test]
+    fn a_cut_with_the_speed_at_zero_is_an_alert_in_the_window_too() {
+        let s = Scratch::new("speed");
+        let p = s.write("s.nc", "G21 G90\nM3 S0\nG1 Z-1 F100\nM5\nM2\n");
+        let mut w = Window::new(Lang::En);
+        assert!(w.open_program(&p));
+        assert_eq!(w.exit_code(), Some(1));
     }
 
     #[test]

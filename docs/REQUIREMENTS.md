@@ -33,7 +33,7 @@ The check is `tests/reqs.rs`: it reads this table, finds each test and fails whe
 | CDBG-007 | A rapid move into the material is an alert. | implemented | done | host-test | `debugger::a_rapid_move_into_the_material_is_an_alert` | - |
 | CDBG-008 | A move outside the table and a Z below the lowest one of the machine are alerts. | implemented | done | host-test | `debugger::a_move_outside_the_table_and_below_the_lowest_z_are_alerts` | - |
 | CDBG-009 | A head over a clamp is an alert only below the height of the clamp, and a thin clamp between two samples of a long move is still found. | implemented | done | host-test | `debugger::a_thin_clamp_between_two_samples_of_a_long_move_is_still_found` | Clamps are boxes a person describes. |
-| CDBG-010 | A cut with the spindle off, a cut with no feed and a feed above a limit are warnings. | implemented | done | host-test | `debugger::a_cut_with_the_spindle_off_and_a_cut_with_no_feed_are_warnings` | - |
+| CDBG-010 | A cut with the spindle off, a cut with no spindle speed, a cut with no feed and a feed above a limit are warnings; a cut with the speed written as 0 is an alert. | implemented | done | host-test | `debugger::a_cut_with_the_spindle_off_and_a_cut_with_no_feed_are_warnings` | - |
 | CDBG-011 | An arc is checked along the arc and not along its chord. | implemented | done | host-test | `debugger::an_arc_is_checked_along_the_arc_and_not_along_its_chord` | - |
 | CDBG-012 | `--strict` makes every warning an alert. | implemented | done | host-test | `debugger::strict_makes_the_warnings_alerts` | - |
 | CDBG-013 | The codes that change the origin are never reported as clean. | implemented | done | host-test | `debugger::the_codes_that_change_the_origin_are_never_reported_as_clean` | - |
