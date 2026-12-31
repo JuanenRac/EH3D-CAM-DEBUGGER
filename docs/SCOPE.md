@@ -4,7 +4,7 @@ Status: **host-test**. EH3D-CAM-DEBUGGER is a library, a command line and a wind
 
 ## Purpose
 
-The program of the suite that checks a G-code program before it reaches a machine: it reads it, times every move with the acceleration and the speeds of the machine, and reports alerts and warnings with their line (a rapid move into the material, a move outside the table, a head that passes over a clamp, a cut with the spindle off, a feed above a limit, and what the reader could not understand). The window plays the program move by move over the table.
+The program of the suite that checks a G-code program before it reaches a machine: it reads it, times every move with the acceleration and the speeds of the machine, and reports alerts and warnings with their line (a rapid move into the material, a move outside the table, a head that passes over a clamp, a cut with the spindle off or at speed 0, a feed above a limit, and what the reader could not understand). The window plays the program move by move over the table.
 
 ## What it does
 

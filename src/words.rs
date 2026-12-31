@@ -24,6 +24,10 @@ pub enum Fact {
         surface: String,
     },
     SpindleOff,
+    /// `M3` or `M4` in force and the speed written as 0.
+    SpeedZero,
+    /// `M3` or `M4` in force and no speed written yet.
+    NoSpeed,
     NoFeed,
     FeedAbove {
         feed: String,
@@ -166,6 +170,30 @@ fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
                 "スピンドルが停止したまま切削します",
                 "主轴停止时进行切削",
                 "corta com a árvore parada",
+            ],
+            &[],
+        ),
+        Fact::SpeedZero => say(
+            [
+                "corta con el husillo a velocidad 0 (S0)",
+                "es wird mit der Spindeldrehzahl 0 (S0) geschnitten",
+                "coupe avec la broche à la vitesse 0 (S0)",
+                "taglia con il mandrino a velocità 0 (S0)",
+                "スピンドルの回転数が 0（S0）のまま切削します",
+                "主轴转速为 0（S0）时进行切削",
+                "corta com a árvore à velocidade 0 (S0)",
+            ],
+            &[],
+        ),
+        Fact::NoSpeed => say(
+            [
+                "corta sin velocidad del husillo: M3 o M4 sin S deja el husillo parado en GRBL",
+                "es wird ohne Spindeldrehzahl geschnitten: bei M3 oder M4 ohne S steht die Spindel in GRBL",
+                "coupe sans vitesse de broche : M3 ou M4 sans S laisse la broche arrêtée dans GRBL",
+                "taglia senza velocità del mandrino: M3 o M4 senza S lascia il mandrino fermo in GRBL",
+                "スピンドルの回転数がないまま切削します：S のない M3 や M4 では、GRBL のスピンドルは停止したままです",
+                "没有主轴转速就进行切削：在 GRBL 中，不带 S 的 M3 或 M4 使主轴保持停止",
+                "corta sem velocidade da árvore: M3 ou M4 sem S deixa a árvore parada no GRBL",
             ],
             &[],
         ),
@@ -416,7 +444,8 @@ fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
 mod tests {
     use super::*;
     use crate::checks::{
-        add_dialect_hint, add_left_on, check, parse_program, Clamp, Level, Limits,
+        add_dialect_hint, add_left_on, add_spindle_speed, check, parse_program, Clamp, Level,
+        Limits,
     };
     use eh3d_parser_gcode::{Dialect, InputLimits};
 
@@ -430,6 +459,7 @@ mod tests {
         let trace = eh3d_parser_gcode::interpret(&program);
         let mut out = check(&trace, limits);
         add_dialect_hint(&mut out, &program);
+        add_spindle_speed(&mut out, &program, &trace, limits.surface_z);
         add_left_on(&mut out, &program, laser);
         out
     }
@@ -457,6 +487,9 @@ mod tests {
         let laser = "G21 G90\nM3 S100\nG4 P1\nM0\nG1 X1 F50\n";
         let mut all = findings_of(spindle, &limits, false);
         all.extend(findings_of(laser, &Limits::default(), true));
+        for speed in ["G21 G90\nM3\nG1 Z-1 F50\n", "G21 G90\nM3 S0\nG1 Z-1 F50\n"] {
+            all.extend(findings_of(speed, &Limits::default(), false));
+        }
         assert!(all.len() >= 12, "{all:#?}");
         assert!(all.iter().any(|f| f.level == Level::Alert));
         for f in &all {

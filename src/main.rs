@@ -8,9 +8,9 @@
 #![forbid(unsafe_code)]
 
 use eh3d_cam_debugger::checks::{
-    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_tool, check, check_json,
-    collisions, follow, has_alerts, inconclusive_exit_zero, only_nothing_checked, parse_program,
-    strict, summary, Clamp, Finding, Level, Limits, Machining,
+    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_spindle_speed, add_tool,
+    check, check_json, collisions, follow, has_alerts, inconclusive_exit_zero,
+    only_nothing_checked, parse_program, strict, summary, Clamp, Finding, Level, Limits, Machining,
 };
 use eh3d_cam_debugger::lang::{Lang, Msg};
 use eh3d_cam_debugger::server;
@@ -495,6 +495,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     match cmd.as_str() {
         "check" if json => {
             let mut findings = check(trace, &limits);
+            add_spindle_speed(&mut findings, &program, trace, limits.surface_z);
             add_left_on(&mut findings, &program, laser);
             add_machining(
                 &mut findings,
@@ -568,6 +569,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                 );
             }
             let mut findings = check(trace, &limits);
+            add_spindle_speed(&mut findings, &program, trace, limits.surface_z);
             add_left_on(&mut findings, &program, laser);
             add_machining(
                 &mut findings,

@@ -928,3 +928,46 @@ fn a_missing_feed_is_told_once_per_move_and_can_be_silenced_by_its_code() {
         "{silenced:?}"
     );
 }
+
+#[test]
+fn a_cut_with_the_spindle_at_no_speed_is_never_clean() {
+    let run = |name: &str, text: &str| {
+        let file = program_file(name, text);
+        camdebug(&["check", file.to_str().unwrap()])
+    };
+    // the speed 0 was written: the spindle does not turn
+    let (c, o, _) = run(
+        "speed_zero.nc",
+        "G21 G90\nM3 S0\nG1 Z-1 F100\nX10\nM5\nM2\n",
+    );
+    assert_eq!(c, Some(1), "{o}");
+    assert!(
+        o.contains("ALERT   line 3: it cuts with the spindle at speed 0"),
+        "{o}"
+    );
+    // the speed is taken back to 0 in the middle of the job
+    let (c, o, _) = run(
+        "speed_taken_back.nc",
+        "G21 G90\nM3 S1000\nG1 Z-1 F100\nS0\nX10\nM5\nM2\n",
+    );
+    assert_eq!(c, Some(1), "{o}");
+    assert!(
+        o.contains("ALERT   line 5:") && !o.contains("line 3:"),
+        "{o}"
+    );
+    // no speed in the program: GRBL leaves the spindle at 0, another controller may keep an earlier one
+    let (c, o, _) = run("no_speed.nc", "G21 G90\nM3\nG1 Z-1 F100\nX10\nM5\nM2\n");
+    assert_eq!(c, Some(3), "{o}");
+    assert!(
+        o.contains("warning line 3: it cuts with no spindle speed"),
+        "{o}"
+    );
+    // a speed given with the cut, and moves over the material with no speed, are fine
+    for text in [
+        "G21 G90\nM3 S0\nG0 Z5\nG1 X10 F100\nM3 S1000\nG1 Z-1\nM5\nM2\n",
+        "G21 G90\nM3\nG0 Z5\nS1000 G1 Z-1 F100\nM5\nM2\n",
+    ] {
+        let (c, o, _) = run("speed_given.nc", text);
+        assert_eq!(c, Some(0), "{text}\n{o}");
+    }
+}
