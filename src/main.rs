@@ -16,7 +16,9 @@ use eh3d_cam_debugger::checks::{
 use eh3d_cam_debugger::lang::{Lang, Msg};
 use eh3d_cam_debugger::server;
 use eh3d_cam_debugger::timeline::{dwell_s, format_time, timeline, Machine};
-use eh3d_parser_gcode::{codes, read_file_limited, Dialect, InputError, InputLimits, ReadError};
+use eh3d_parser_gcode::{
+    codes, read_file_limited, Dialect, InputError, InputLimits, ReadError, Severity, Trace,
+};
 use eh3d_serverclient::Settings as LinkSettings;
 use std::env;
 use std::process::ExitCode;
@@ -642,7 +644,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                     ],
                 )?;
             }
-            Ok(0)
+            Ok(u8::from(tell_unread(trace, &limits)))
         }
         "removal" => {
             let Some(job) = removal else {
@@ -706,10 +708,39 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                 );
             }
             let code = removal_job::report_exit_code(&result, &clamps, strict_mode);
-            Ok(if has_alerts(&origin) { 1 } else { code })
+            let unread = tell_unread(trace, &limits);
+            Ok(if unread || has_alerts(&origin) {
+                1
+            } else {
+                code
+            })
         }
         other => Err(Fail::Usage(format!("{other}: unknown command (see help)"))),
     }
+}
+
+/// What the reader said about the program, on the error output, for the commands that do not run the checks. True when a line could not be understood: what they
+/// list or carve then lacks it.
+fn tell_unread(trace: &Trace, limits: &Limits) -> bool {
+    let mut unread = false;
+    for d in &trace.diagnostics {
+        if d.severity == Severity::Info
+            || d.code == codes::ORIGIN_CHANGED
+            || limits.ignore_codes.iter().any(|c| c.as_str() == d.code)
+        {
+            continue;
+        }
+        let error = d.severity == Severity::Error;
+        unread |= error;
+        eprintln!(
+            "{} line {}: the reader says: {} [{}]",
+            if error { "ALERT  " } else { "warning" },
+            d.line,
+            d.message,
+            d.code
+        );
+    }
+    unread
 }
 
 /// Takes `name VALUE` out of the arguments; an option with no value is an error.

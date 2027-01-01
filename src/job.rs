@@ -94,6 +94,15 @@ pub fn run(trace: &Trace, job: &RemovalJob) -> Result<RemovalResult, String> {
     if !job.tolerance_mm.is_finite() || job.tolerance_mm < 0.0 {
         return Err("--tolerance must be 0 or more".into());
     }
+    // only the cells whose centre is under the cutter are lowered: with bigger cells a path could pass between the centres and carve nothing
+    if job.spec.cell_mm > job.cutter.diameter_mm / 2.0 {
+        return Err(format!(
+            "--cell {} is too big for a tool of {} mm: use at most {}",
+            job.spec.cell_mm,
+            job.cutter.diameter_mm,
+            job.cutter.diameter_mm / 2.0
+        ));
+    }
     let mut stock = Stock::new(job.spec)?;
     let carved = stock.carve(trace, &job.cutter, job.rapids)?;
     let comparison = match job.part_z_mm {

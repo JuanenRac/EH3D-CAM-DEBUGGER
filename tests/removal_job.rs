@@ -142,6 +142,38 @@ fn a_cutter_or_a_tolerance_that_makes_no_sense_is_refused() {
 }
 
 #[test]
+fn a_cell_too_big_for_the_tool_is_refused_instead_of_carving_nothing() {
+    let mut thin = job(Some(0.0));
+    thin.cutter.diameter_mm = 0.2;
+    assert!(run(&trace(), &thin).unwrap_err().contains("--cell"));
+    thin.spec = parse_stock("0,0,30,30,0,-5", 0.1).unwrap();
+    assert!(
+        run(&trace(), &thin)
+            .unwrap()
+            .comparison
+            .unwrap()
+            .cells_overcut
+            > 0
+    );
+}
+
+#[test]
+fn steps_and_removal_do_not_end_well_over_a_line_the_reader_could_not_read() {
+    let dir = scratch("unread");
+    let file = dir.join("damaged.nc");
+    std::fs::write(&file, format!("{PROGRAM}G1 X#\n")).unwrap();
+    let f = file.to_str().unwrap();
+    for args in [
+        vec!["steps", f],
+        vec!["removal", f, "--stock", "0,0,30,30,0,-5", "--tool", "2"],
+    ] {
+        let (code, _, err) = cli(&args);
+        assert_eq!(code, Some(1), "{args:?} {err}");
+        assert!(err.contains("ALERT"), "{err}");
+    }
+}
+
+#[test]
 fn the_command_prints_the_numbers_and_ends_with_the_code_of_the_comparison() {
     let dir = scratch("cli");
     let file = dir.join("pocket.nc");

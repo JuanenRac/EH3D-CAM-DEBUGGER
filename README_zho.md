@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-camdebug`），有 282 个在电脑上运行的测试：计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序，以 2D 绘制其路径，借助行表逐步查看每一次移动，并显示警报和警告，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
+**诚实检查 - 当前真正能运行的内容：** 一个 Rust 库和一个命令行程序（`eh3d-camdebug`），有 284 个在电脑上运行的测试：计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况。有一个窗口（用 `--features gui` 构建），可以打开 G 代码程序，以 2D 绘制其路径，借助行表逐步查看每一次移动，并显示警报和警告，但窗口尚未在屏幕上看过，没有在机器上试过，也没有用大量真实文件验证过。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.2.0` |
 | 成熟度 | 可用 |
-| 测试 | 282 |
+| 测试 | 284 |
 | 技术栈 | Rust |
 | 真实硬件 | 未试过：这里的任何内容都没有在机器上运行过 |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | 核心 | 🟡 | 计算 G 代码程序的时间，并找出快速进入材料、超出工作台、主轴停转时切削以及刀头经过夹具的情况；已在电脑上用正常和损坏的输入测试，未用大量真实文件验证。 |
 | 命令行 | 🟡 | `eh3d-camdebug` 运行与库相同的函数并打印结果；每个错误都以消息和非零退出码返回。 |
-| 测试 | 🟡 | 282 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对运行程序并与调试器对照的机器的固定种子模拟，含注入故障与恢复。 |
+| 测试 | 🟡 | 284 个测试通过（`cargo test`），包含正常情况、边界情况和损坏的输入。其中包括对运行程序并与调试器对照的机器的固定种子模拟，含注入故障与恢复。 |
 | 安全 | 🟡 | 纯安全 Rust（`forbid(unsafe_code)`）：处理收到的文件时不会 panic，错误的值会返回带原因的错误；没有独立审查。 |
 | 窗口 | 🟠 | 已编写（egui，`--features gui`）：打开或拖入程序、以 2D 查看路径、逐步或连续播放每次移动、移动表、警报和警告、机器设置和范围、铣刀直径以及项目中的夹具；其逻辑已测试，但尚未在屏幕上看过。 |
 | 真实硬件 | 🔴 | 未试过：这里的任何内容都没有在机器上运行过。 |
@@ -151,13 +151,13 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 测试
 
-测试套件有 282 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
+测试套件有 284 个测试（`cargo test`，CI 在 Windows 和 Linux 上运行）。它们检查正常情况、边界情况和损坏的输入：空文件、乱码和被截断的文件绝不会 panic。CI 还运行 `cargo fmt --check`、把警告当作错误的 `cargo clippy` 以及 `python -I tools/ci_validate.py`。
 
 ## 🏗️ 构建与发布
 
 版本号位于 `Cargo.toml` 和 `eh3d.project.json`；每个版本在 [CHANGELOG.md](CHANGELOG.md) 中都有条目。`build.bat` / `build.sh` 构建程序，`test.bat` / `test.sh` 运行测试，`run.bat` / `run.sh` 用示例运行。版本发布在 GitHub 上。
 
-**下载：** 本仓库的每个版本都会发布适用于各系统的现成程序：Windows（64 位和 32 位）、Linux（64 位）以及 macOS（Apple 芯片和 Intel）。每个软件包（`cam-debugger-<版本>-<系统>.zip` 或 `.tar.gz`）包含程序、许可证、本 README、更新日志、图标和示例文件，并附带其 `.sha256` 文件；该版本还在 `eh3d-release.json` 中列出所有文件及其 SHA-256。每个版本还带有一个 `SHA256SUMS` 文件，列出其全部文件的 SHA-256（`sha256sum -c --ignore-missing SHA256SUMS`）；在加入此文件之前发布的版本没有它。
+**下载：** 本仓库的每个版本都会发布适用于各系统的现成程序：Windows（64 位和 32 位）以及 Linux（64 位）。每个软件包（`cam-debugger-<版本>-<系统>.zip` 或 `.tar.gz`）包含程序、许可证、本 README、更新日志、图标和示例文件，并附带其 `.sha256` 文件；该版本还在 `eh3d-release.json` 中列出所有文件及其 SHA-256。每个版本还带有一个 `SHA256SUMS` 文件，列出其全部文件的 SHA-256（`sha256sum -c --ignore-missing SHA256SUMS`）；在加入此文件之前发布的版本没有它。
 
 **已签名且可校验：** 版本中的软件包使用 EH3D 的发布密钥签名，每个软件包旁边都会发布其 `.sig` 文件（OpenSSH 签名，命名空间 `eh3d-release`）。运行下载的文件之前请先校验：比较其 SHA-256（`sha256sum -c cam-debugger-<版本>-<系统>.tar.gz.sha256`，Windows 上用 `Get-FileHash`），并用 `ssh-keygen -Y verify -f allowed_signers -I eh3d-release -n eh3d-release -s <软件包>.sig < <软件包>` 验证签名，其中 `allowed_signers` 含有一行 `eh3d-release <密钥类型> <EH3D 发布公钥>`。
 
