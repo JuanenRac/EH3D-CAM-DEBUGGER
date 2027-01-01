@@ -8,9 +8,9 @@
 //! everything that can be decided is decided here, in code that is tested.
 
 use crate::checks::{
-    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_origin_changes,
-    add_spindle_speed, add_tool, check, follow, has_alerts, parse_program, point_at,
-    strict as make_strict, widened, Clamp, Finding, Level, Limits, Machining,
+    add_dialect_hint, add_left_on, add_machining, add_move_doubts, add_nothing_checked,
+    add_origin_changes, add_spindle_speed, add_tool, check, follow, has_alerts, parse_program,
+    point_at, strict as make_strict, widened, Clamp, Finding, Level, Limits, Machining,
 };
 use crate::eh3dfile::{clamps_text, read_clamps};
 use crate::lang::{fill, Lang, Msg};
@@ -22,6 +22,9 @@ use std::path::{Path, PathBuf};
 
 /// The most pieces of path that are kept to be drawn.
 pub const MAX_DRAWN: usize = 300_000;
+
+/// The most findings the window lists; the rest are counted.
+pub const MAX_LISTED: usize = 500;
 
 /// The most steps a second of the playback.
 pub const MAX_RATE: f64 = 1000.0;
@@ -37,6 +40,10 @@ pub enum Key {
     Surface,
     MinZ,
     MaxFeed,
+    MaxPlunge,
+    EndZ,
+    SafeZ,
+    MaxZ,
     Ignore,
     Clamps,
     ToolDiameter,
@@ -92,6 +99,10 @@ fn default_fields() -> Vec<Field> {
         f(Key::Surface, Msg::Surface, Section::Limits, "0"),
         f(Key::MinZ, Msg::MinZ, Section::Limits, ""),
         f(Key::MaxFeed, Msg::MaxFeed, Section::Limits, ""),
+        f(Key::MaxPlunge, Msg::MaxPlunge, Section::Limits, ""),
+        f(Key::EndZ, Msg::EndZ, Section::Limits, ""),
+        f(Key::SafeZ, Msg::SafeZ, Section::Limits, ""),
+        f(Key::MaxZ, Msg::MaxZ, Section::Limits, ""),
         f(Key::Clamps, Msg::Clamps, Section::Limits, ""),
         f(Key::ToolDiameter, Msg::ToolDiameter, Section::Limits, "0"),
         f(Key::Ignore, Msg::Ignore, Section::Checks, ""),
@@ -180,6 +191,14 @@ impl Loaded {
     }
 }
 
+/// Where the lines after the first start: after a line feed, or after a carriage return with none (the reader splits there too).
+fn line_starts(text: &str) -> impl Iterator<Item = usize> + '_ {
+    let bytes = text.as_bytes();
+    text.match_indices(['\r', '\n'])
+        .filter(move |(i, end)| *end == "\n" || bytes.get(i + 1) != Some(&b'\n'))
+        .map(|(i, _)| i + 1)
+}
+
 /// What the checks found out about the program that is open.
 #[derive(Debug, Clone)]
 pub struct Analysis {
@@ -261,6 +280,8 @@ pub struct Window {
     pub dialect: Option<Dialect>,
     pub laser: bool,
     pub strict: bool,
+    /// A program with no `M2` or `M30` at its end is a warning.
+    pub require_end: bool,
     /// Follow the drilling cycles (off until the person says the controller has them; see [`Window::cycles_followed`]).
     pub cycles: bool,
     pub program: Option<Loaded>,
@@ -289,6 +310,7 @@ impl Window {
             dialect: None,
             laser: false,
             strict: false,
+            require_end: false,
             cycles: false,
             program: None,
             analysis: None,
@@ -344,6 +366,13 @@ impl Window {
     pub fn set_strict(&mut self, on: bool) {
         if self.strict != on {
             self.strict = on;
+            self.mark_stale();
+        }
+    }
+
+    pub fn set_require_end(&mut self, on: bool) {
+        if self.require_end != on {
+            self.require_end = on;
             self.mark_stale();
         }
     }
@@ -472,9 +501,13 @@ impl Window {
             surface_z: self.number(Key::Surface)?,
             min_z: self.optional(Key::MinZ)?,
             max_feed_mm_min: self.optional(Key::MaxFeed)?,
+            max_plunge_mm_min: self.optional(Key::MaxPlunge)?,
+            end_z: self.optional(Key::EndZ)?,
+            require_end: self.require_end,
+            safe_z: self.optional(Key::SafeZ)?,
+            max_z: self.optional(Key::MaxZ)?,
             clamps,
             ignore_codes,
-            ..Limits::default()
         })
     }
 
@@ -506,7 +539,7 @@ impl Window {
         };
         let text = String::from_utf8_lossy(&bytes).into_owned();
         let mut starts = vec![0];
-        starts.extend(text.match_indices('\n').map(|(i, _)| i + 1));
+        starts.extend(line_starts(&text));
         // a text that ends with a line end has no line after it
         if starts.last() == Some(&text.len()) && starts.len() > 1 {
             starts.pop();
@@ -650,6 +683,7 @@ impl Window {
             limits.surface_z,
             &machining,
         );
+        add_move_doubts(&mut findings, &parsed, &trace, &limits);
         add_dialect_hint(&mut findings, &parsed);
         add_nothing_checked(&mut findings, &trace);
         if self.strict {
@@ -882,6 +916,21 @@ impl Window {
                 &crate::words::finding_words(f, self.lang),
             ],
         )
+    }
+
+    /// The findings the window lists (the first [`MAX_LISTED`], each with its place in the analysis) and how many more there are.
+    pub fn listed_findings(&self) -> (Vec<(usize, Level, String)>, usize) {
+        let Some(a) = &self.analysis else {
+            return (Vec::new(), 0);
+        };
+        let rows = a
+            .findings
+            .iter()
+            .enumerate()
+            .take(MAX_LISTED)
+            .map(|(i, f)| (i, f.level, self.finding_text(f)))
+            .collect();
+        (rows, a.findings.len().saturating_sub(MAX_LISTED))
     }
 
     /// What the status bar says, and whether it is a problem. An error of a setting is told before the notice that the settings changed: it is why
@@ -1192,6 +1241,69 @@ mod tests {
         set(&mut w, Key::TableDepth, "25");
         assert!(!w.analyse());
         assert_eq!(w.status, Status::BadValue(Msg::TableWidth));
+    }
+
+    #[test]
+    fn a_line_that_ends_with_a_carriage_return_alone_is_a_line() {
+        let s = Scratch::new("cr");
+        let p = s.write("m.nc", "G21 G90\rG0 Z5\rG1 Z-1 F100\rM2\r");
+        let mut w = Window::new(Lang::En);
+        assert!(w.open_program(&p));
+        let l = w.program.as_ref().unwrap();
+        assert_eq!(l.lines(), 4);
+        assert_eq!(l.line(3), "G1 Z-1 F100");
+    }
+
+    #[test]
+    fn the_window_takes_the_limits_of_the_plunge_the_heights_and_the_end() {
+        let s = Scratch::new("limits");
+        let p = s.write("l.nc", "G21 G90\nM3 S1000\nG0 Z5\nG0 X5\nG1 Z-1 F200\nM5\n");
+        let mut w = Window::new(Lang::En);
+        assert!(w.open_program(&p));
+        assert_eq!(w.exit_code(), Some(0));
+        set(&mut w, Key::MaxPlunge, "100");
+        set(&mut w, Key::EndZ, "1");
+        set(&mut w, Key::SafeZ, "10");
+        set(&mut w, Key::MaxZ, "4");
+        w.set_require_end(true);
+        assert!(w.stale);
+        assert!(w.analyse());
+        let messages: Vec<&str> = w
+            .analysis
+            .as_ref()
+            .unwrap()
+            .findings
+            .iter()
+            .map(|f| f.message.as_str())
+            .collect();
+        for want in [
+            "plunge",
+            "below the end height",
+            "below the safe height",
+            "above the highest Z",
+            "does not end with M2",
+        ] {
+            assert!(
+                messages.iter().any(|m| m.contains(want)),
+                "{want}: {messages:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_long_list_of_findings_is_cut_and_the_rest_are_counted() {
+        let s = Scratch::new("many");
+        let mut text = String::from("G21 G90\n");
+        for _ in 0..MAX_LISTED + 7 {
+            text.push_str("G0 Z-1\nG0 Z5\n");
+        }
+        let p = s.write("many.nc", &text);
+        let mut w = Window::new(Lang::En);
+        assert!(w.open_program(&p));
+        let total = w.analysis.as_ref().unwrap().findings.len();
+        let (rows, left_out) = w.listed_findings();
+        assert_eq!(rows.len(), MAX_LISTED);
+        assert_eq!(rows.len() + left_out, total);
     }
 
     #[test]

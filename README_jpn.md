@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-camdebug`）で、コンピューター上で実行される 288 件のテストがあります：G コード プログラムの時間を計算し、材料への早送り、テーブル外の移動、スピンドル停止での切削、クランプ上を通るヘッドを見つけます。ウィンドウ（`--features gui` でビルド）はG コード プログラムを開き、経路を 2D で描き、行の表とともに移動を 1 つずつ順に確認でき、アラートと警告を表示するが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
+**正直さの確認 - 現在実際に動くもの：** Rust ライブラリとコマンドライン プログラム（`eh3d-camdebug`）で、コンピューター上で実行される 298 件のテストがあります：G コード プログラムの時間を計算し、材料への早送り、テーブル外の移動、スピンドル停止での切削、クランプ上を通るヘッドを見つけます。ウィンドウ（`--features gui` でビルド）はG コード プログラムを開き、経路を 2D で描き、行の表とともに移動を 1 つずつ順に確認でき、アラートと警告を表示するが、画面ではまだ確認しておらず、機械では試しておらず、実際のファイルの集まりでも確認していません。
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | バージョン | `0.2.0` |
 | 成熟度 | 機能する |
-| テスト | 288 |
+| テスト | 298 |
 | 技術スタック | Rust |
 | 実機での動作 | 未試験：ここにあるものは機械で動かしたことがありません |
 
@@ -52,7 +52,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|---|
 | コア | 🟡 | G コード プログラムの時間を計算し、材料への早送り、テーブル外の移動、スピンドル停止での切削、クランプ上を通るヘッドを見つけます。コンピューター上で通常入力と破損入力でテスト済み。実際のファイルの集まりでは未確認。 |
 | コマンドライン | 🟡 | `eh3d-camdebug` はライブラリと同じ関数を実行して結果を表示します。エラーはメッセージと 0 以外の終了コードで返ります。 |
-| テスト | 🟡 | 288 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力を含みます。固定シードによるプログラムを実行してデバッガーと突き合わせる機械のシミュレーション（障害の注入と復旧を含む）も含まれます。 |
+| テスト | 🟡 | 298 件のテストが通ります（`cargo test`）。通常ケース、境界ケース、破損入力を含みます。固定シードによるプログラムを実行してデバッガーと突き合わせる機械のシミュレーション（障害の注入と復旧を含む）も含まれます。 |
 | セキュリティ | 🟡 | 安全な Rust のみ（`forbid(unsafe_code)`）。受け取ったファイルでパニックせず、不正な値は理由付きのエラーになります。独立したレビューはありません。 |
 | ウィンドウ | 🟠 | 作成済み（egui、`--features gui`）：プログラムを開くかドロップ、経路の 2D 表示、移動の 1 つずつの確認と再生、移動の表、アラートと警告、機械の設定と範囲、カッター径、プロジェクトのクランプ。ロジックはテスト済みですが、まだ画面での確認はしていません。 |
 | 実機 | 🔴 | 未試験：ここにあるものは機械で実行したことがありません。 |
@@ -96,7 +96,7 @@ EH3D-CAM-DEBUGGER は EH3D Fabrication Suite のプログラムの一つです�
 * **推測しない：** 意味のない値は、どの値かと理由を示すエラーになり、見かけだけ正しい結果にはなりません。
 * **unsafe コードなし：** ライブラリとプログラムに `#![forbid(unsafe_code)]`。
 * **送りの欠落は一度だけ知らせ、レーザーモードを読みます：** 送りのない移動ごとに指摘は 1 件で（`--ignore feed-missing` で消せます）、`--laser` は `S0` の `M3` または `M4` をレーザーが消えているものとして読みます。
-* **突っ込み送りの上限、プログラムの終わり方、サマリー、`--json`：** `--max-plunge MM_MIN` は、上限より速い突っ込み（進む距離以上に下がる切削移動）を警告し、`--end-z Z` はプログラムが Z より下に工具がある状態で終わる場合（最後の移動で）に警告し、`--require-end` は `M2` または `M30` で終わらない場合に警告します。いずれも指定しない限り確認されません。`check` はさらに、動いたすべての範囲、早送り・直線切削・円弧の数、プログラムが選択する工具、切削送りの範囲を表示し、`check --json` はそれらすべてと時間、各指摘を、同じ終了コードで、他のプログラム向けに 1 つの JSON オブジェクトとして表示します。ウィンドウはまだこの 3 つの上限を受け付けません。コンピューター上でのみテストしています。
+* **突っ込み送りの上限、プログラムの終わり方、サマリー、`--json`：** `--max-plunge MM_MIN` は、上限より速い突っ込み（進む距離以上に下がる切削移動）を警告し、`--end-z Z` はプログラムが Z より下に工具がある状態で終わる場合（最後の移動で）に警告し、`--require-end` は `M2` または `M30` で終わらない場合に警告します。いずれも指定しない限り確認されません。`check` はさらに、動いたすべての範囲、早送り・直線切削・円弧の数、プログラムが選択する工具、切削送りの範囲を表示し、`check --json` はそれらすべてと時間、各指摘を、同じ終了コードで、他のプログラム向けに 1 つの JSON オブジェクトとして表示します。ウィンドウでもこの 3 つの上限を指定できます。`check` はさらに、`G20`/`G21` や `G90`/`G91` より前の移動、表面の高さまたは `--safe-z Z` より下での横方向の早送り、GRBL として読んだプログラムの `M6` を警告します。`--max-z Z` より上の移動とサブプログラム呼び出し（`M98`）はアラートです。`removal --through MM` は素材の底より下へ切削できる深さを指定し、`--ignore` を使うと省いた通知の数が表示されます。コンピューター上でのみテストしています。
 * **クランプのためのカッター径：** `--tool-diameter MM`（既定は 0、0〜1000）は、動きを調べる前に各クランプをカッター半径ぶんだけ四方に広げるので、軸の脇でクランプをかすめるカッターも見つかります。0 のときは従来どおり工具の軸だけを調べます。角も広げるため、半径より少し離れて角を通るカッターが報告されることがあります。ウィンドウではこれを設定項目として指定でき、各クランプの周りに広げた範囲を描きます。`.eh3d` プロジェクトをウィンドウで開くかドロップすると、保存されたクランプが追加されます。コンピューター上でのみテスト済みです。
 * **クランプとの衝突と、除去の報告：** 1 つの移動が当たるクランプは最初の 1 つだけでなくすべて報告します（1 つの移動につき最大 8 個）。`removal` は `--clamp` と `--project` のクランプを `--tool` のカッター（または `--tool-diameter`）で調べます。当たる移動は切削か早送りかを示して列挙し、終了コードは 1 です。`removal --json` は材料、比較、衝突を 1 つの JSON オブジェクトで出力し、`--strict` は削り残しをアラートにし、`--to-server` は報告を保存します。コンピューター上でのみテスト済みです。
 * **ドリルサイクル、工具径補正、工具長（制御装置が対応している場合）：** 指定しない限りどれも有効になりません。GRBL はこの 3 つのいずれも持たないためです。指定しなければ、これらの行は従来どおりアラートになります。`--cycles` は `G81`・`G82`・`G83` を実際の移動として追跡します（`G73` と `G84`〜`G89` は引き続き報告し、`G82` のドウェルは時間に含みません）。唯一の例外として、`--dialect planetcnc`、またはウィンドウでこの方言を選んだ場合、これらのサイクルは常に追跡され、`--cycles` は不要です。`--cutter D,DIAMETER` は `G41`・`G42` をカッター中心の経路として追跡します。全体を追跡できない補正はアラートになり、`steps` と `removal` はプログラム上の経路を使わずに停止します（そのようなプログラムではサイクルは追跡しません）。`--tool-length H,MM` は `G43` の表です。`H` のない `G43`、表にない工具、`G44` はアラート、装着中と異なる工具の長さは警告、工具交換後に `G43` なしで行う Z 移動はアラート、工具の長さより深い切削もアラートです。ウィンドウでも 3 つを設定できます。コンピューター上でのみテスト済みです。
@@ -123,10 +123,10 @@ eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project kee
 eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server and what it answers
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
 eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
-options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
+options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z  --safe-z Z  --max-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --tool-diameter MM  --json  --config FILE  --to-server
          --cycles  --cutter D,DIAMETER  --tool-length H,MM
-removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)  --clamp  --project  --tool-diameter MM  --json  --strict
+removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)  --through MM (0)  --clamp  --project  --tool-diameter MM  --json  --strict
 ```
 
 ## ⚙️ 設定
@@ -151,7 +151,7 @@ cargo run --release --features gui -- --shot screen.png examples/sample.nc   # a
 
 ## 🧪 テスト
 
-テストは 288 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
+テストは 298 件あります（`cargo test`、CI では Windows と Linux で実行）。通常ケース、境界ケース、破損入力を確認し、空のファイル、ゴミデータ、途中で切れたファイルでもパニックしません。CI は `cargo fmt --check`、警告をエラーにした `cargo clippy`、`python -I tools/ci_validate.py` も実行します。
 
 ## 🏗️ ビルドとリリース
 

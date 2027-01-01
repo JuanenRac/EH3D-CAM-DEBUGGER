@@ -3,15 +3,13 @@ name: EH3D Rust CI
 on:
   push:
     branches: [main]
+    # the tests read the READMEs and docs/, so a change of documents runs them too
     paths-ignore:
-      - "**.md"
       - "images/**"
-      - "docs/**"
   pull_request:
+    # the tests read the READMEs and docs/, so a change of documents runs them too
     paths-ignore:
-      - "**.md"
       - "images/**"
-      - "docs/**"
   workflow_dispatch:
 
 concurrency:

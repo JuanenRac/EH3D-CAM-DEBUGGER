@@ -4,8 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **`check` tells what the program leaves unsaid (changes what it gives):** a move before `G20`/`G21` or `G90`/`G91`, a rapid sideways at the height of the surface and `M6` in a program read as GRBL are warnings (exit code 3); a call of a subprogram (`M98`) is an alert, as its moves are not checked.
+- `--safe-z` and `--max-z`; the window takes the plunge feed, the end height, the safe height, the highest Z and whether the program must be closed.
+- With `--ignore`, `check` says how many notices it left out, in the text and in the JSON report.
+
 ### Fixed
 
+- **`steps` and `removal` refuse the limits they do not look at (changes what they accept):** they were read and ignored.
+- The estimated time takes no feed above the top speed of the machine, stops the waits at `M2` or `M30`, and in Marlin `S` rules over `P` in a wait.
+- The window takes a carriage return alone as the end of a line, as the reader does, dims the findings of older settings and lists at most 500, counting the rest.
+- A change of documents only runs the tests that read them.
 - The test of the JSON removal report expects the figure of the cuts below the stock at its end.
 
 - **`steps` and `removal` say what the reader did not understand (fix):** they end with code 1 when a line could not be read, instead of listing or carving an incomplete program as if it were whole.
