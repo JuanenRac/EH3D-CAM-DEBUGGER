@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **`steps` and `removal` say what the reader did not understand (fix):** they end with code 1 when a line could not be read, instead of listing or carving an incomplete program as if it were whole.
+- **`removal` refuses a cell too big for the tool (fix):** with cells wider than half the diameter a thin cutter carved nothing and the job passed.
+- The README no longer offers macOS programs, which are not built.
+
 ### Changed
 
 - The workflows build against EH3D-CORE-LIBS 0.2.6, whose reader also tells of another work origin.
