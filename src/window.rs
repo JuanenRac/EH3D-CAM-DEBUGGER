@@ -508,7 +508,6 @@ impl Window {
             max_z: self.optional(Key::MaxZ)?,
             clamps,
             ignore_codes,
-            ..Limits::default()
         })
     }
 
