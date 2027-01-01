@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.1] - More is told about what a program does to the machine and the stock
+
+**Checks:** tool changes with the spindle on, cuts below the stock and lines that were not understood are no longer passed over; some exit codes change.
+
+**New:** `--safe-z` and `--max-z`, and more of the limits in the window.
+
 ### Added
 
 - **`check` tells what the program leaves unsaid (changes what it gives):** a move before `G20`/`G21` or `G90`/`G91`, a rapid sideways at the height of the surface and `M6` in a program read as GRBL are warnings (exit code 3); a call of a subprogram (`M98`) is an alert, as its moves are not checked.
