@@ -8,10 +8,10 @@
 #![forbid(unsafe_code)]
 
 use eh3d_cam_debugger::checks::{
-    add_dialect_hint, add_left_on, add_machining, add_nothing_checked, add_origin_changes,
-    add_spindle_speed, add_tool, check, check_json, collisions, follow, has_alerts,
-    inconclusive_exit_zero, only_nothing_checked, parse_program, strict, summary, Clamp, Finding,
-    Level, Limits, Machining,
+    add_dialect_hint, add_left_on, add_machining, add_move_doubts, add_nothing_checked,
+    add_origin_changes, add_spindle_speed, add_tool, check, check_json, collisions, follow,
+    has_alerts, inconclusive_exit_zero, omitted, only_nothing_checked, parse_program, strict,
+    summary, Clamp, Finding, Level, Limits, Machining,
 };
 use eh3d_cam_debugger::lang::{Lang, Msg};
 use eh3d_cam_debugger::server;
@@ -37,6 +37,8 @@ Options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300, used wh
          --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --laser (M3 or M4 with S0 is not burning)  --clamp X0,Y0,X1,Y1,HEIGHT (as many as needed)
          --max-plunge MM_MIN (warn of a plunge, a cut that goes down at least as far as it goes along, faster than that)  --end-z Z (warn when the program ends with the tool below Z)
          --require-end (warn when the program does not end with M2 or M30)
+         --safe-z Z (warn of a rapid sideways below Z)  --max-z Z (alert of a move above Z, the highest of the machine)
+steps and removal run no checks of limits: they refuse the options of check that they would not look at
          --tool-diameter MM (0, the axis of the tool alone: widens every clamp by the radius of the cutter, from 0 to 1000)
          --project PROJECT.eh3d (the clamps kept in the project join the ones of --clamp)
          --cycles (follow the drilling cycles G81, G82 and G83 as their moves; the dwell of G82 is not in the time; always done with --dialect planetcnc)  --cutter D,DIAMETER (follow G41 and G42 with that cutter, as many as needed)
@@ -170,6 +172,8 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
             "--tool-length" => add_tool(&mut machining.lengths, &value()?)
                 .map_err(|e| format!("--tool-length: {e}"))?,
             "--end-z" => l.end_z = Some(nums(&value()?, 1, "--end-z")?[0]),
+            "--safe-z" => l.safe_z = Some(nums(&value()?, 1, "--safe-z")?[0]),
+            "--max-z" => l.max_z = Some(nums(&value()?, 1, "--max-z")?[0]),
             "--ignore" => l.ignore_codes.extend(ignored_codes(&value()?)?),
             "--max-bytes" => {
                 let v = nums(&value()?, 1, "--max-bytes")?[0];
@@ -225,6 +229,37 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         to_server,
         machining,
     })
+}
+
+/// The options of the limits of `check`, which `removal` does not look at.
+const LIMITS_OF_CHECK: [&str; 9] = [
+    "--table",
+    "--surface",
+    "--min-z",
+    "--max-feed",
+    "--max-plunge",
+    "--end-z",
+    "--require-end",
+    "--safe-z",
+    "--max-z",
+];
+
+/// The other options of the checks, which `steps` does not look at either.
+const CHECKS_OF_STEPS: [&str; 3] = ["--clamp", "--tool-diameter", "--strict"];
+
+/// An option that the command would read and then leave unused is refused: the person would think that it was checked.
+fn refuse_unused(cmd: &str, args: &[String]) -> Result<(), String> {
+    let unused = |a: &str| match cmd {
+        "steps" => LIMITS_OF_CHECK.contains(&a) || CHECKS_OF_STEPS.contains(&a),
+        "removal" => LIMITS_OF_CHECK.contains(&a),
+        _ => false,
+    };
+    match args.iter().find(|a| unused(a)) {
+        Some(a) => Err(format!(
+            "{a} is not used by {cmd}: it is an option of check"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The language of the person from the variables of the system (`en`, `es`, `de`, `fr`, `it`, `ja`, `zh`, `pt`); English when it is none of them.
@@ -449,6 +484,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
     } else {
         None
     };
+    refuse_unused(&cmd, &args).map_err(Fail::Usage)?;
     let Options {
         machine,
         mut limits,
@@ -516,6 +552,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                 limits.surface_z,
                 &machining,
             );
+            add_move_doubts(&mut findings, &program, trace, &limits);
             add_dialect_hint(&mut findings, &program);
             add_nothing_checked(&mut findings, trace);
             if strict_mode {
@@ -529,6 +566,14 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                 dwell_s(&program),
                 &findings,
             );
+            let left_out = omitted(trace, &limits);
+            if left_out > 0 {
+                report = report.replacen(
+                    "\"findings\":[",
+                    &format!("\"omitted\":{left_out},\"findings\":["),
+                    1,
+                );
+            }
             if read_as_marlin {
                 // the report says it too, for the program that reads it
                 report = report.replacen('{', "{\"read_as\":\"marlin\",", 1);
@@ -591,6 +636,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                 limits.surface_z,
                 &machining,
             );
+            add_move_doubts(&mut findings, &program, trace, &limits);
             add_dialect_hint(&mut findings, &program);
             add_nothing_checked(&mut findings, trace);
             if strict_mode {
@@ -610,6 +656,10 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             }
             if findings.is_empty() {
                 println!("no findings");
+            }
+            let left_out = omitted(trace, &limits);
+            if left_out > 0 {
+                println!("{left_out} notice(s) of the reader left out by --ignore");
             }
             if let Some(link) = &link {
                 let report = check_json(

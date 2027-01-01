@@ -23,7 +23,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-camdebug`) con 288 test eseguiti su un computer: calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti. Ha una finestra (compilata con `--features gui`) che apre un programma G-code, ne disegna il percorso in 2D, scorre i movimenti passo passo con una tabella delle righe e mostra allarmi e avvisi, ma la finestra non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
+**Verifica di onestà - cosa funziona oggi:** una libreria Rust e un programma a riga di comando (`eh3d-camdebug`) con 298 test eseguiti su un computer: calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti. Ha una finestra (compilata con `--features gui`) che apre un programma G-code, ne disegna il percorso in 2D, scorre i movimenti passo passo con una tabella delle righe e mostra allarmi e avvisi, ma la finestra non è ancora stata vista su uno schermo; non è stato provato su una macchina e non è stato verificato su una raccolta di file reali.
 
 ---
 
@@ -36,7 +36,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versione | `0.2.0` |
 | Maturità | Funzionale |
-| Test | 288 |
+| Test | 298 |
 | Stack tecnologico | Rust |
 | Su hardware reale | Non provato: nulla di questo ha girato su una macchina |
 
@@ -52,7 +52,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 |---|---|---|
 | Nucleo | 🟡 | calcola il tempo di un programma G-code e trova movimenti rapidi nel materiale, movimenti fuori dal piano, tagli a mandrino fermo e teste sopra i morsetti; provato su un computer con input normali e danneggiati, non con una raccolta di file reali. |
 | Riga di comando | 🟡 | `eh3d-camdebug` esegue le stesse funzioni della libreria e stampa il risultato; ogni errore torna come messaggio e codice di uscita diverso da zero. |
-| Test | 🟡 | 288 test passano (`cargo test`), con casi normali, casi limite e input danneggiati. Includono una simulazione a seme fisso di una macchina che esegue il programma e viene confrontata con il debugger, con guasti iniettati e ripristino. |
+| Test | 🟡 | 298 test passano (`cargo test`), con casi normali, casi limite e input danneggiati. Includono una simulazione a seme fisso di una macchina che esegue il programma e viene confrontata con il debugger, con guasti iniettati e ripristino. |
 | Sicurezza | 🟡 | Rust sicuro e semplice (`forbid(unsafe_code)`): nulla va in panico con i file ricevuti e un valore errato è un errore con il suo motivo; nessuna revisione indipendente. |
 | Finestra | 🟠 | Scritta (egui, `--features gui`): aprire o trascinare un programma, vederne il percorso in 2D, scorrere i movimenti passo passo o riprodurli, una tabella dei movimenti, allarmi e avvisi, le impostazioni della macchina e i limiti, il diametro della fresa e i bloccaggi di un progetto; la sua logica è testata, ma non è ancora stata vista su uno schermo. |
 | Hardware reale | 🔴 | Non provato: nulla di questo è stato eseguito su una macchina. |
@@ -96,7 +96,7 @@ Come si incastrano le parti di questo repository: chi lo usa, cosa contiene e da
 * **Nessuna ipotesi:** un valore privo di senso è un errore che dice quale e perché, mai un risultato che sembra solo giusto.
 * **Nessun codice unsafe:** `#![forbid(unsafe_code)]` nella libreria e nel programma.
 * **Un avanzamento mancante è segnalato una volta e si legge il modo laser:** ogni movimento senza avanzamento dà una sola segnalazione (`--ignore feed-missing` la mette a tacere) e `--laser` legge `M3` o `M4` con `S0` come laser spento.
-* **Un limite di avanzamento in affondo, come finisce il programma, un riepilogo e `--json`:** `--max-plunge MM_MIN` segnala un affondo (un movimento di taglio che scende almeno quanto avanza) più veloce del limite, `--end-z Z` segnala quando il programma finisce con l'utensile sotto Z (sul suo ultimo movimento) e `--require-end` segnala quando non finisce con `M2` o `M30`; nulla di tutto ciò viene controllato se non richiesto. `check` stampa inoltre l'estensione di tutto ciò che si è mosso, quanti movimenti rapidi, tagli rettilinei e archi ci sono, gli utensili che il programma seleziona e l'intervallo dei suoi avanzamenti di taglio, e `check --json` stampa tutto questo, i tempi e ogni rilievo come un unico oggetto JSON per altri programmi, con lo stesso codice di uscita. La finestra non accetta ancora questi tre limiti. Provato solo su un computer.
+* **Un limite di avanzamento in affondo, come finisce il programma, un riepilogo e `--json`:** `--max-plunge MM_MIN` segnala un affondo (un movimento di taglio che scende almeno quanto avanza) più veloce del limite, `--end-z Z` segnala quando il programma finisce con l'utensile sotto Z (sul suo ultimo movimento) e `--require-end` segnala quando non finisce con `M2` o `M30`; nulla di tutto ciò viene controllato se non richiesto. `check` stampa inoltre l'estensione di tutto ciò che si è mosso, quanti movimenti rapidi, tagli rettilinei e archi ci sono, gli utensili che il programma seleziona e l'intervallo dei suoi avanzamenti di taglio, e `check --json` stampa tutto questo, i tempi e ogni rilievo come un unico oggetto JSON per altri programmi, con lo stesso codice di uscita. Anche la finestra accetta questi tre limiti. `check` avvisa inoltre di un movimento prima di `G20`/`G21` o `G90`/`G91`, di un rapido laterale all'altezza della superficie o sotto `--safe-z Z`, e di `M6` in un programma letto come GRBL; un movimento sopra `--max-z Z` e la chiamata di un sottoprogramma (`M98`) sono allarmi. `removal --through MM` dice di quanto un taglio può scendere sotto il grezzo, e con `--ignore` viene detto quanti avvisi sono stati omessi. Provato solo su un computer.
 * **Il diametro della fresa, per i bloccaggi:** `--tool-diameter MM` (0 di default, da 0 a 1000) allarga ogni bloccaggio del raggio della fresa su ogni lato prima di provarvi contro un movimento, così si trova una fresa che sfiora un bloccaggio a lato del suo asse; con 0 si prova solo l'asse dell'utensile, come prima. Anche gli angoli sono allargati, quindi può essere segnalata una fresa che passa un angolo un po' più lontano del suo raggio. La finestra lo ha come impostazione, disegna la zona allargata attorno a ogni bloccaggio, e un progetto `.eh3d` aperto o trascinato su di essa aggiunge i bloccaggi che contiene. Provato solo su un computer.
 * **Collisioni con i bloccaggi e rapporto di una rimozione:** viene segnalato ogni bloccaggio urtato da un movimento, non solo il primo (al massimo 8 per movimento). `removal` prova i bloccaggi di `--clamp` e `--project` con la fresa di `--tool` (o `--tool-diameter`): ogni movimento che ne urta uno è elencato, come taglio o come rapido, e il codice di uscita è 1; `removal --json` stampa il materiale, il confronto e le collisioni come un oggetto JSON, `--strict` rende un'allerta il materiale rimasto e `--to-server` conserva il rapporto. Provato solo su un computer.
 * **Cicli di foratura, compensazione del raggio e lunghezze utensile, quando il controllo li ha:** nulla di tutto questo è attivo se non lo si dice, perché GRBL non ha nessuno dei tre; senza le opzioni quelle righe risultano allarmi, come prima. `--cycles` segue `G81`, `G82` e `G83` come i movimenti che rappresentano (`G73` e da `G84` a `G89` sono ancora segnalati; la sosta di `G82` non è nel tempo). L'unica eccezione: con `--dialect planetcnc`, o con quel dialetto scelto nella finestra, quei cicli sono sempre seguiti e `--cycles` non serve. `--cutter D,DIAMETER` segue `G41` e `G42` come percorso del centro della fresa; una compensazione che non può essere seguita per intero è un allarme, e `steps` e `removal` si fermano invece di usare il percorso programmato (in un programma simile i cicli non vengono seguiti). `--tool-length H,MM` è la tabella di `G43`: un `G43` senza `H`, con un utensile che non è in tabella, o un `G44` è un allarme, la lunghezza di un utensile diverso da quello caricato è un avviso, un movimento in Z dopo un cambio utensile senza `G43` è un allarme, come un taglio più profondo della lunghezza dell'utensile. La finestra ha tutti e tre come impostazioni. Provato solo su un computer.
@@ -123,10 +123,10 @@ eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project kee
 eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server and what it answers
 eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui); with no arguments it opens
 eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window
-options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z
+options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300)  --dialect grbl|marlin|planetcnc  --table WIDTH,DEPTH  --surface Z (0)  --min-z Z  --max-feed MM_MIN  --max-plunge MM_MIN  --end-z Z  --safe-z Z  --max-z Z
          --laser  --clamp X0,Y0,X1,Y1,HEIGHT  --project PROJECT.eh3d  --strict  --ignore CODE[,CODE]  --max-bytes N  --require-end  --tool-diameter MM  --json  --config FILE  --to-server
          --cycles  --cutter D,DIAMETER  --tool-length H,MM
-removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)  --clamp  --project  --tool-diameter MM  --json  --strict
+removal: --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids  --part-z Z  --tolerance MM (0.01)  --through MM (0)  --clamp  --project  --tool-diameter MM  --json  --strict
 ```
 
 ## ⚙️ Configurazione
@@ -151,7 +151,7 @@ Per fare un'immagine della finestra senza aprirla a mano, eseguila con `--shot F
 
 ## 🧪 Test
 
-La suite ha 288 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
+La suite ha 298 test (`cargo test`, eseguiti su Windows e Linux nella CI). Verificano i casi normali, i casi limite e gli input danneggiati: file vuoti, spazzatura e file tagliati non causano mai un panico. La CI esegue anche `cargo fmt --check`, `cargo clippy` con gli avvisi come errori e `python -I tools/ci_validate.py`.
 
 ## 🏗️ Compilazione e rilascio
 

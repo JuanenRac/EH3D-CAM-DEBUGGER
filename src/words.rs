@@ -78,6 +78,27 @@ pub enum Fact {
     ToolChange {
         running: bool,
     },
+    /// `M6` in a program read as GRBL, which does not take it.
+    ToolChangeUnsupported,
+    /// A move before `G20` or `G21`.
+    NoUnits,
+    /// A move before `G90` or `G91`.
+    NoDistanceMode,
+    /// A rapid sideways at the height of the surface.
+    RapidAtSurface {
+        z: String,
+    },
+    /// A rapid sideways below the safe height.
+    BelowSafeZ {
+        z: String,
+        safe: String,
+    },
+    AboveMaxZ {
+        z: String,
+        max: String,
+    },
+    /// `M98`: the moves of the subprogram are not followed.
+    SubprogramNotChecked,
     /// The program has no move: the checks had nothing to look at.
     NoMove,
     /// `G41`/`G42` could not be followed with the table of cutters.
@@ -292,6 +313,90 @@ fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
                 "o programa termina com a ferramenta em Z {0}, abaixo da altura final de {1}",
             ],
             &[z, end],
+        ),
+        Fact::ToolChangeUnsupported => say(
+            [
+                "GRBL no admite M6: se detiene ahí con un error, salvo que el programa que envía el archivo cambie él la herramienta",
+                "GRBL kennt M6 nicht: es hält dort mit einem Fehler an, sofern das sendende Programm das Werkzeug nicht selbst wechselt",
+                "GRBL n'accepte pas M6 : il s'y arrête avec une erreur, sauf si le programme qui envoie le fichier change lui-même l'outil",
+                "GRBL non accetta M6: si ferma lì con un errore, a meno che il programma che invia il file cambi da sé l'utensile",
+                "GRBL は M6 に対応していません。ファイルを送るプログラムが工具を交換しないかぎり、そこでエラーになって停止します",
+                "GRBL 不支持 M6：除非发送文件的程序自己换刀，否则会在此处报错停止",
+                "o GRBL não aceita M6: para aí com um erro, salvo se o programa que envia o ficheiro trocar ele próprio a ferramenta",
+            ],
+            &[],
+        ),
+        Fact::NoUnits => say(
+            [
+                "el programa se mueve antes de decir sus unidades (G20 o G21): se suponen milímetros, la máquina usa lo que quedó activo",
+                "das Programm bewegt sich, bevor es seine Einheiten nennt (G20 oder G21): Millimeter werden angenommen, die Maschine nutzt das zuletzt Aktive",
+                "le programme se déplace avant d'indiquer ses unités (G20 ou G21) : des millimètres sont supposés, la machine utilise ce qui est resté actif",
+                "il programma si muove prima di indicare le unità (G20 o G21): si assumono millimetri, la macchina usa ciò che è rimasto attivo",
+                "単位（G20 または G21）を指定する前にプログラムが動きます：ミリメートルと仮定しますが、機械は直前の設定を使います",
+                "程序在指定单位（G20 或 G21）之前就开始移动：按毫米处理，机器则沿用之前的设置",
+                "o programa move-se antes de dizer as unidades (G20 ou G21): assumem-se milímetros, a máquina usa o que ficou ativo",
+            ],
+            &[],
+        ),
+        Fact::NoDistanceMode => say(
+            [
+                "el programa se mueve antes de decir G90 o G91: se suponen posiciones absolutas desde X0 Y0 Z0, la máquina usa lo que quedó activo",
+                "das Programm bewegt sich vor G90 oder G91: absolute Positionen ab X0 Y0 Z0 werden angenommen, die Maschine nutzt das zuletzt Aktive",
+                "le programme se déplace avant G90 ou G91 : des positions absolues depuis X0 Y0 Z0 sont supposées, la machine utilise ce qui est resté actif",
+                "il programma si muove prima di G90 o G91: si assumono posizioni assolute da X0 Y0 Z0, la macchina usa ciò che è rimasto attivo",
+                "G90 または G91 を指定する前にプログラムが動きます：X0 Y0 Z0 からの絶対座標と仮定しますが、機械は直前の設定を使います",
+                "程序在指定 G90 或 G91 之前就开始移动：按从 X0 Y0 Z0 起的绝对坐标处理，机器则沿用之前的设置",
+                "o programa move-se antes de dizer G90 ou G91: assumem-se posições absolutas desde X0 Y0 Z0, a máquina usa o que ficou ativo",
+            ],
+            &[],
+        ),
+        Fact::RapidAtSurface { z } => say(
+            [
+                "un movimiento rápido (G0) se desplaza a la altura de la superficie (Z {0}): toca el material",
+                "ein Eilgang (G0) fährt seitlich auf Höhe der Oberfläche (Z {0}): er berührt das Material",
+                "un déplacement rapide (G0) se fait à la hauteur de la surface (Z {0}) : il touche la matière",
+                "un movimento rapido (G0) si sposta all'altezza della superficie (Z {0}): tocca il materiale",
+                "早送り（G0）が表面の高さ（Z {0}）で横に動きます：材料に触れます",
+                "快速移动（G0）在表面高度（Z {0}）横向移动：会碰到材料",
+                "um movimento rápido (G0) desloca-se à altura da superfície (Z {0}): toca no material",
+            ],
+            &[z],
+        ),
+        Fact::BelowSafeZ { z, safe } => say(
+            [
+                "un movimiento rápido (G0) se desplaza en Z {0}, por debajo de la altura segura de {1}",
+                "ein Eilgang (G0) fährt seitlich bei Z {0}, unter der sicheren Höhe von {1}",
+                "un déplacement rapide (G0) se fait à Z {0}, sous la hauteur de sécurité de {1}",
+                "un movimento rapido (G0) si sposta a Z {0}, sotto l'altezza di sicurezza di {1}",
+                "早送り（G0）が安全高さ {1} より下の Z {0} で横に動きます",
+                "快速移动（G0）在 Z {0} 横向移动，低于安全高度 {1}",
+                "um movimento rápido (G0) desloca-se em Z {0}, abaixo da altura de segurança de {1}",
+            ],
+            &[z, safe],
+        ),
+        Fact::AboveMaxZ { z, max } => say(
+            [
+                "Z {0} está por encima de la Z máxima de la máquina ({1})",
+                "Z {0} liegt über dem größten Z der Maschine ({1})",
+                "Z {0} est au-dessus du Z le plus haut de la machine ({1})",
+                "Z {0} è sopra la Z massima della macchina ({1})",
+                "Z {0} は機械の最高 Z（{1}）より上です",
+                "Z {0} 高于机器的最高 Z（{1}）",
+                "Z {0} está acima do Z máximo da máquina ({1})",
+            ],
+            &[z, max],
+        ),
+        Fact::SubprogramNotChecked => say(
+            [
+                "M98 llama a un subprograma que no se sigue: sus movimientos no se han comprobado",
+                "M98 ruft ein Unterprogramm auf, dem nicht gefolgt wird: seine Bewegungen wurden nicht geprüft",
+                "M98 appelle un sous-programme qui n'est pas suivi : ses déplacements n'ont pas été vérifiés",
+                "M98 chiama un sottoprogramma che non viene seguito: i suoi movimenti non sono stati controllati",
+                "M98 は追跡しないサブプログラムを呼び出します：その動作は確認されていません",
+                "M98 调用了一个未被跟踪的子程序：其移动未经检查",
+                "M98 chama um subprograma que não é seguido: os seus movimentos não foram verificados",
+            ],
+            &[],
         ),
         Fact::NoMove => say(
             [

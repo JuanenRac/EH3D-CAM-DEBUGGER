@@ -57,6 +57,10 @@ pub struct Limits {
     pub end_z: Option<f64>,
     /// A program that does not end with M2 or M30 is a warning.
     pub require_end: bool,
+    /// A rapid move sideways below this height is a warning; `None` does not check it.
+    pub safe_z: Option<f64>,
+    /// The highest Z the machine can reach; a move above it is an alert; `None` does not check it.
+    pub max_z: Option<f64>,
     pub clamps: Vec<Clamp>,
     /// The diameter of the cutter in mm: a clamp is widened by its radius on every side before a move is tested against it, so a cutter that grazes a clamp beside its axis is found. 0 (the default) tests the axis of the tool alone, as before.
     pub tool_diameter_mm: f64,
@@ -74,6 +78,8 @@ impl Default for Limits {
             max_plunge_mm_min: None,
             end_z: None,
             require_end: false,
+            safe_z: None,
+            max_z: None,
             clamps: Vec::new(),
             tool_diameter_mm: 0.0,
             ignore_codes: Vec::new(),
@@ -555,9 +561,11 @@ pub fn add_spindle_speed(
     findings.dedup_by(|a, b| a.line == b.line && a.message == b.message);
 }
 
-/// A tool change (`M6`) with the spindle on, or with the tool below the surface: both are alerts.
+/// A tool change (`M6`) with the spindle on, or with the tool below the surface: both are alerts. GRBL does not take `M6` at all, which is a warning
+/// (told once) for a program read with that dialect.
 fn add_tool_changes(findings: &mut Vec<Finding>, program: &Program, trace: &Trace, surface_z: f64) {
     let mut on = false;
+    let mut refused_told = false;
     for block in &program.blocks {
         if has_word(block, 'M', 3.0) || has_word(block, 'M', 4.0) {
             on = true;
@@ -566,6 +574,15 @@ fn add_tool_changes(findings: &mut Vec<Finding>, program: &Program, trace: &Trac
             on = false;
         }
         if has_word(block, 'M', 6.0) {
+            if program.dialect == Dialect::Grbl && !refused_told {
+                refused_told = true;
+                findings.push(Finding {
+                    line: block.line,
+                    level: Level::Warning,
+                    fact: Some(Fact::ToolChangeUnsupported),
+                    message: "GRBL does not take M6: it stops with an error there, unless the program that sends the file changes the tool itself".into(),
+                });
+            }
             if on {
                 findings.push(Finding {
                     line: block.line,
@@ -998,6 +1015,110 @@ fn add_lengths(
             }
         }
     }
+}
+
+/// How many notices of the reader were left out because their code is in `ignore_codes`.
+pub fn omitted(trace: &Trace, limits: &Limits) -> usize {
+    trace
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity != Severity::Info && d.code != codes::ORIGIN_CHANGED)
+        .filter(|d| limits.ignore_codes.iter().any(|c| c.as_str() == d.code))
+        .count()
+}
+
+/// What the program leaves unsaid or does that its moves alone do not show: a move before the units (`G20`, `G21`) or the distance mode (`G90`,
+/// `G91`) are written, a rapid sideways at the height of the surface or below the safe height, a move above the highest Z of the machine and a call
+/// of a subprogram (`M98`), whose moves are not checked.
+pub fn add_move_doubts(
+    findings: &mut Vec<Finding>,
+    program: &Program,
+    trace: &Trace,
+    limits: &Limits,
+) {
+    let mut tell = |line: usize, level: Level, fact: Fact, message: String| {
+        findings.push(Finding {
+            line,
+            level,
+            fact: Some(fact),
+            message,
+        });
+    };
+    if let Some(first) = trace.segments.first() {
+        let said = |values: [f64; 2]| {
+            program
+                .blocks
+                .iter()
+                .filter(|b| b.line <= first.line)
+                .any(|b| values.iter().any(|v| has_word(b, 'G', *v)))
+        };
+        if !said([20.0, 21.0]) {
+            tell(first.line, Level::Warning, Fact::NoUnits, "the program moves before it says its units (G20 or G21): millimetres are assumed, the machine uses what was left active".into());
+        }
+        if !said([90.0, 91.0]) {
+            tell(first.line, Level::Warning, Fact::NoDistanceMode, "the program moves before it says G90 or G91: absolute positions from X0 Y0 Z0 are assumed, the machine uses what was left active".into());
+        }
+    }
+    // until a Z word of an earlier line the height the tool starts from is not known
+    let z_given = program
+        .blocks
+        .iter()
+        .find(|b| b.get('Z').is_some())
+        .map(|b| b.line);
+    for s in &trace.segments {
+        let lo = s.from.z.min(s.to.z);
+        let hi = s.from.z.max(s.to.z);
+        if let Some(max) = limits.max_z {
+            if hi > max + EPS {
+                let message = format!("Z {hi:.3} is above the highest Z of the machine ({max:.3})");
+                let fact = Fact::AboveMaxZ {
+                    z: format!("{hi:.3}"),
+                    max: format!("{max:.3}"),
+                };
+                tell(s.line, Level::Alert, fact, message);
+            }
+        }
+        let sideways = s.from.x != s.to.x || s.from.y != s.to.y;
+        if !matches!(s.motion, Motion::Rapid)
+            || !sideways
+            || !z_given.is_some_and(|line| line < s.line)
+            || lo < limits.surface_z - EPS
+        {
+            // below the surface is already an alert of `check`
+            continue;
+        }
+        if lo <= limits.surface_z + EPS {
+            let message = format!("a rapid move (G0) runs sideways at the height of the surface (Z {lo:.3}): it touches the material");
+            let fact = Fact::RapidAtSurface {
+                z: format!("{lo:.3}"),
+            };
+            tell(s.line, Level::Warning, fact, message);
+        } else if let Some(safe) = limits.safe_z.filter(|safe| lo < safe - EPS) {
+            let message = format!(
+                "a rapid move (G0) runs sideways at Z {lo:.3}, below the safe height of {safe:.3}"
+            );
+            let fact = Fact::BelowSafeZ {
+                z: format!("{lo:.3}"),
+                safe: format!("{safe:.3}"),
+            };
+            tell(s.line, Level::Warning, fact, message);
+        }
+    }
+    for block in &program.blocks {
+        if has_word(block, 'M', 98.0) {
+            tell(
+                block.line,
+                Level::Alert,
+                Fact::SubprogramNotChecked,
+                "M98 calls a subprogram that is not followed: its moves were not checked".into(),
+            );
+        }
+        if has_word(block, 'M', 2.0) || has_word(block, 'M', 30.0) {
+            break;
+        }
+    }
+    findings.sort_by_key(|f| f.line);
+    findings.dedup_by(|a, b| a.line == b.line && a.message == b.message);
 }
 
 /// A program with no move gives the checks nothing to look at: finding nothing in it is not a pass. Added only when nothing else was found.

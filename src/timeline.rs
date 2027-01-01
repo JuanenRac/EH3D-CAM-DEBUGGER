@@ -114,7 +114,8 @@ pub fn timeline(trace: &Trace, machine: &Machine) -> Result<Timeline, String> {
         let speed = if rapid {
             machine.rapid_mm_min
         } else if s.feed > 0.0 {
-            s.feed
+            // a feed written above the top speed of the machine is not reached
+            s.feed.min(machine.rapid_mm_min)
         } else {
             machine.default_feed_mm_min
         };
@@ -136,19 +137,26 @@ pub fn timeline(trace: &Trace, machine: &Machine) -> Result<Timeline, String> {
     Ok(t)
 }
 
-/// The seconds the program waits with `G4` (a dwell), which the moves do not count: `P` in seconds for GRBL and PlanetCNC; in Marlin `P` is milliseconds and `S` seconds.
+/// The seconds the program waits with `G4` (a dwell) up to its end (`M2`, `M30`), which the moves do not count: `P` in seconds for GRBL and PlanetCNC; in Marlin `P` is milliseconds and `S` seconds, and `S` rules when both are written.
 pub fn dwell_s(program: &Program) -> f64 {
     let mut total = 0.0;
     for b in &program.blocks {
         if b.words.iter().any(|w| w.letter == 'G' && w.value == 4.0) {
             let p = b.get('P').unwrap_or(0.0);
             let s = match program.dialect {
-                Dialect::Marlin => p / 1000.0 + b.get('S').unwrap_or(0.0),
+                Dialect::Marlin => b.get('S').unwrap_or(p / 1000.0),
                 _ => p,
             };
             if s.is_finite() && s > 0.0 {
                 total += s;
             }
+        }
+        // nothing after the end of the program is run
+        if b.words
+            .iter()
+            .any(|w| w.letter == 'M' && (w.value == 2.0 || w.value == 30.0))
+        {
+            break;
         }
     }
     total

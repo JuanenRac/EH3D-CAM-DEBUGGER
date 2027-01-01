@@ -6,10 +6,11 @@
 //! The checks of the plunge feed and of how a program ends, the summary of a program and `check --json`.
 
 use eh3d_cam_debugger::checks::{
-    add_machining, add_origin_changes, add_spindle_speed, add_tool, check, check_json, follow,
-    json_string, summary, Clamp, Finding, Level, Limits, Machining,
+    add_machining, add_move_doubts, add_origin_changes, add_spindle_speed, add_tool, check,
+    check_json, follow, json_string, omitted, summary, Clamp, Finding, Level, Limits, Machining,
 };
 use eh3d_cam_debugger::lang::Lang;
+use eh3d_cam_debugger::timeline::{dwell_s, timeline, Machine};
 use eh3d_cam_debugger::window::Window;
 use eh3d_parser_gcode::{interpret, parse, Dialect, Trace};
 use std::fs;
@@ -45,6 +46,8 @@ fn a_tool_change_with_the_spindle_on_or_the_tool_in_the_material_is_an_alert() {
         add_spindle_speed(&mut found, &program, &moves, 0.0);
         found
             .into_iter()
+            // the notice that GRBL does not take M6 has its own test
+            .filter(|f| f.level == Level::Alert)
             .map(|f| (f.line, f.level, f.message))
             .collect::<Vec<_>>()
     };
@@ -55,6 +58,141 @@ fn a_tool_change_with_the_spindle_on_or_the_tool_in_the_material_is_an_alert() {
     assert_eq!(inside.len(), 1, "{inside:?}");
     assert!(inside[0].2.contains("below the surface"), "{inside:?}");
     assert!(told("G21 G90\nM3 S10000\nG0 Z5\nM5\nM6 T2\nM2\n").is_empty());
+}
+
+#[test]
+fn a_tool_change_is_told_as_not_taken_by_grbl() {
+    let told = |dialect: Dialect| {
+        let program = parse("G21 G90\nM6 T2\nM6 T3\nM2\n", dialect);
+        let mut found = Vec::new();
+        add_spindle_speed(&mut found, &program, &interpret(&program), 0.0);
+        found
+            .into_iter()
+            .filter(|f| f.message.contains("GRBL does not take M6"))
+            .map(|f| (f.line, f.level))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(told(Dialect::Grbl), vec![(2, Level::Warning)]);
+    assert!(told(Dialect::PlanetCnc).is_empty());
+}
+
+// ---- what the program leaves unsaid ----
+
+/// The findings of `add_move_doubts` alone.
+fn doubts(text: &str, limits: &Limits) -> Vec<(usize, Level, String)> {
+    let program = parse(text, Dialect::Grbl);
+    let mut found = Vec::new();
+    add_move_doubts(&mut found, &program, &interpret(&program), limits);
+    found
+        .into_iter()
+        .map(|f| (f.line, f.level, f.message))
+        .collect()
+}
+
+#[test]
+fn a_move_before_the_units_or_the_distance_mode_is_told() {
+    let found = doubts("G0 X1\nM2\n", &Limits::default());
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found.iter().all(|f| f.0 == 1 && f.1 == Level::Warning));
+    assert!(
+        found.iter().any(|f| f.2.contains("G20 or G21")),
+        "{found:?}"
+    );
+    assert!(
+        found.iter().any(|f| f.2.contains("G90 or G91")),
+        "{found:?}"
+    );
+    assert!(doubts("G21\nG91\nG0 X1\nM2\n", &Limits::default()).is_empty());
+    let (dir, f) = program("units", "M3 S1000\nG1 X10 F100\nM2\n");
+    let (code, out, _) = run(&["check", &f]);
+    assert_eq!(code, Some(3), "{out}");
+    assert!(out.contains("millimetres are assumed"), "{out}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_rapid_at_the_surface_or_below_the_safe_height_is_told() {
+    let head = "G21 G90\n";
+    let at = doubts(&format!("{head}G0 Z0\nG0 X50\nM2\n"), &Limits::default());
+    assert_eq!(at.len(), 1, "{at:?}");
+    assert!(
+        at[0].0 == 3 && at[0].2.contains("height of the surface"),
+        "{at:?}"
+    );
+    // before the first Z word the height is not known
+    assert!(doubts(&format!("{head}G0 X50\nM2\n"), &Limits::default()).is_empty());
+    let limits = Limits {
+        safe_z: Some(5.0),
+        max_z: Some(20.0),
+        ..Limits::default()
+    };
+    let low = doubts(&format!("{head}G0 Z2\nG0 X50\nG0 Z30\nM2\n"), &limits);
+    assert_eq!(low.len(), 2, "{low:?}");
+    assert!(low[0].0 == 3 && low[0].2.contains("safe height"), "{low:?}");
+    assert!(low[1].0 == 4 && low[1].1 == Level::Alert, "{low:?}");
+    let (dir, f) = program("safez", "G21 G90\nG0 Z2\nG0 X50\nM2\n");
+    assert_eq!(run(&["check", &f]).0, Some(0));
+    let (code, out, _) = run(&["check", &f, "--safe-z", "5"]);
+    assert_eq!(code, Some(3), "{out}");
+    let (code, out, _) = run(&["check", &f, "--max-z", "1"]);
+    assert_eq!(code, Some(1), "{out}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_call_of_a_subprogram_is_an_alert() {
+    let found = doubts("G21 G90\nM98 P100\nM2\n", &Limits::default());
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((found[0].0, found[0].1), (2, Level::Alert));
+}
+
+#[test]
+fn the_findings_left_out_by_ignore_are_counted_in_the_report() {
+    let limits = Limits {
+        ignore_codes: vec!["unknown-g-code".to_string()],
+        ..Limits::default()
+    };
+    assert_eq!(omitted(&trace("G21 G90\nG123\nM2\n"), &limits), 1);
+    let (dir, f) = program("omitted", "G21 G90\nG123\nG1 X5 F100\nM3 S1\nM2\n");
+    let (_, out, _) = run(&["check", &f, "--ignore", "unknown-g-code"]);
+    assert!(out.contains("1 notice(s) of the reader left out"), "{out}");
+    let (_, out, _) = run(&["check", &f, "--ignore", "unknown-g-code", "--json"]);
+    assert!(out.contains("\"omitted\":1,\"findings\":["), "{out}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn steps_and_removal_refuse_the_limits_they_would_not_look_at() {
+    let (dir, f) = program("unused", "G21 G90\nM2\n");
+    for args in [
+        vec!["steps", &f, "--min-z", "-1"],
+        vec!["steps", &f, "--strict"],
+        vec![
+            "removal",
+            &f,
+            "--stock",
+            "0,0,10,10,0,-2",
+            "--tool",
+            "2",
+            "--table",
+            "10,10",
+        ],
+    ] {
+        let (code, _, err) = run(&args);
+        assert_eq!(code, Some(2), "{args:?} {err}");
+        assert!(err.contains("is not used by"), "{err}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_time_does_not_go_faster_than_the_machine_and_stops_at_the_end() {
+    let machine = Machine::default();
+    let fast = timeline(&trace("G1 X100 F100000\n"), &machine).unwrap();
+    let top = timeline(&trace("G1 X100 F3000\n"), &machine).unwrap();
+    assert_eq!(fast.total_s, top.total_s);
+    assert_eq!(dwell_s(&parse("G4 P1\nM2\nG4 P5\n", Dialect::Grbl)), 1.0);
+    assert_eq!(dwell_s(&parse("G4 P500 S2\n", Dialect::Marlin)), 2.0);
 }
 
 // ---- another work origin ----
@@ -304,7 +442,8 @@ fn check_prints_the_extent_the_kinds_of_move_the_tools_and_the_feeds() {
         "summary",
         "G21 G90\nT2 M6\nM3 S1000\nG0 X0 Y0 Z5\nG1 Z-0.5 F150\nG1 X20 Y10 F400\nG0 Z5\nM5\nM2\n",
     );
-    let (code, out, err) = run(&["check", &f]);
+    // a controller that changes tools: GRBL has no M6
+    let (code, out, err) = run(&["check", &f, "--dialect", "planetcnc"]);
     assert_eq!(code, Some(0), "{out}{err}");
     assert!(
         out.contains("extent: X 0.000 to 20.000, Y 0.000 to 10.000, Z -0.500 to 5.000 mm"),

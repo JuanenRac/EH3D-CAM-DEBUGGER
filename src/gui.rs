@@ -243,6 +243,13 @@ impl App {
                 if ui.checkbox(&mut strict, Msg::Strict.tr(lang)).changed() {
                     self.win.set_strict(strict);
                 }
+                let mut require_end = self.win.require_end;
+                if ui
+                    .checkbox(&mut require_end, Msg::RequireEnd.tr(lang))
+                    .changed()
+                {
+                    self.win.set_require_end(require_end);
+                }
                 // with PlanetCNC the box is ticked and cannot be changed; what the person said is kept for the other dialects
                 let mut cycles = self.win.cycles_followed();
                 let free = self.win.dialect != Some(Dialect::PlanetCnc);
@@ -259,16 +266,13 @@ impl App {
 
     fn findings_group(&mut self, ui: &mut egui::Ui) {
         let lang = self.win.lang;
-        let Some(a) = &self.win.analysis else {
+        if self.win.analysis.is_none() {
             return;
-        };
+        }
         // the findings are copied so that a click can move the window while the list is drawn
-        let rows: Vec<(usize, Level, String)> = a
-            .findings
-            .iter()
-            .enumerate()
-            .map(|(i, f)| (i, f.level, self.win.finding_text(f)))
-            .collect();
+        let (rows, left_out) = self.win.listed_findings();
+        // the findings of the settings of before are drawn dimmed until the program is checked again
+        let strength = if self.win.stale { 0.45 } else { 1.0 };
         egui::CollapsingHeader::new(self.heading(Msg::SectionFindings))
             .default_open(true)
             .show(ui, |ui| {
@@ -285,11 +289,17 @@ impl App {
                         ACCENT
                     };
                     if ui
-                        .selectable_label(false, egui::RichText::new(text).color(colour))
+                        .selectable_label(
+                            false,
+                            egui::RichText::new(text).color(colour.gamma_multiply(strength)),
+                        )
                         .clicked()
                     {
                         self.win.go_to_finding(i);
                     }
+                }
+                if left_out > 0 {
+                    ui.label(fill(Msg::MoreFindings.tr(lang), &[&left_out.to_string()]));
                 }
             });
     }
