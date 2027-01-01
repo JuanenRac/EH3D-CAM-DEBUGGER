@@ -28,7 +28,7 @@ const HELP: &str = "eh3d-camdebug: checks a G-code program before it reaches a m
   eh3d-camdebug check FILE.nc [options]     the time, the findings; exit code 1 when there is an alert, 3 when there are only warnings (a program with no move is one: nothing was checked), 2 for a wrong option
   eh3d-camdebug steps FILE.nc [options]     every move with its line, length and time
   eh3d-camdebug removal FILE.nc --stock X0,Y0,WIDTH,DEPTH,TOP,BOTTOM --tool DIAMETER [options]   the material the program removes, as a heightfield; with --part-z, what is left to cut and what was cut too deep (exit code 1 when something was cut below the part, 3 when material is left above it)
-  eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt]   the clamps the project keeps for the job (one X0,Y0,X1,Y1,HEIGHT to a line), or with --save the ones of that file kept in the project
+  eh3d-camdebug clamps PROJECT.eh3d [--save FILE.txt [--clear]]   the clamps the project keeps for the job (one X0,Y0,X1,Y1,HEIGHT to a line), or with --save the ones of that file kept in the project (a file with no clamp needs --clear)
   eh3d-camdebug server [status] [--config FILE]   the link to the EH3D server (server_address, server_token, server_machine, server_timeout_s, server_retries, server_mdns and server_max_answer_mib of the file) and what the server answers
   eh3d-camdebug [gui] [FILE.nc]             the window (a build with --features gui): with no arguments, with a program or with gui it opens; the commands above never open it
   eh3d-camdebug gui [FILE...] --shot OUT.png [--size WxH] [--theme forge|dark|light] [--wait N] [--lang CODE] [--replace]   a picture of the window (a build with --features gui)
@@ -43,7 +43,7 @@ Options: --accel MM_S2 (500)  --rapid MM_MIN (3000)  --feed MM_MIN (300, used wh
          --tool-length H,MM (the length of the tool H below its holder, as many as needed: checks G43, the tool changes and the depth of the cuts)
          (GRBL has none of the three: say them only for a controller that has them; with planetcnc the cycles need not be said)
 removal: --clamp and --project are tested too (a move that hits one is listed, exit code 1; the cutter of --tool is used unless --tool-diameter says another)
-         --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids (rapids and moves with the spindle off carve too)  --part-z Z (a flat part at that height)  --tolerance MM (0.01)
+         --cell MM (0.5)  --shape flat|ball|vee:ANGLE (flat)  --rapids (rapids and moves with the spindle off carve too)  --part-z Z (a flat part at that height)  --tolerance MM (0.01)  --through MM (0, how far below the bottom of the stock a cut may go; deeper is exit code 1)
          --strict (every warning is an alert too: exit code 1 for a cut with the spindle off, for one)
          --json (check and removal print one JSON object instead of the text; the exit code is the same)
          --ignore CODE[,CODE] (leave out the notices of the reader with those codes, for example line-too-long)  --max-bytes N (the largest file, 268435456 by default)
@@ -323,17 +323,23 @@ fn server_command(mut args: Vec<String>) -> Result<u8, Fail> {
     Ok(0)
 }
 
-/// Keeps a file on the server and says so; the report was already printed, so a refusal is told as such.
+/// Keeps a file on the server and says so; the report was already printed, so a refusal is told as such. With `aside` the line goes to the error
+/// output, as the standard one is a JSON object that another program reads.
 fn keep(
     link: &LinkSettings,
     name: &str,
     format: &str,
     data: &[u8],
     params: &[(&str, &str)],
+    aside: bool,
 ) -> Result<(), String> {
     let line = server::keep(link.clone(), name, format, data, params)
         .map_err(|e| format!("{name}: not kept on the server: {e}"))?;
-    println!("{line}");
+    if aside {
+        eprintln!("{line}");
+    } else {
+        println!("{line}");
+    }
     Ok(())
 }
 
@@ -344,6 +350,7 @@ fn keep_report(
     dialect: &str,
     report: &str,
     findings: &[eh3d_cam_debugger::checks::Finding],
+    aside: bool,
 ) -> Result<(), String> {
     let alerts = findings.iter().filter(|f| f.level == Level::Alert).count();
     let (alerts_text, warnings_text) = (alerts.to_string(), (findings.len() - alerts).to_string());
@@ -359,6 +366,7 @@ fn keep_report(
             ("alerts", alerts_text.as_str()),
             ("warnings", warnings_text.as_str()),
         ],
+        aside,
     )
 }
 
@@ -527,7 +535,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
             }
             println!("{report}");
             if let Some(link) = &link {
-                keep_report(link, &file, &dialect_name, &report, &findings)?;
+                keep_report(link, &file, &dialect_name, &report, &findings, true)?;
             }
             Ok(exit_code(&findings, exit_zero))
         }
@@ -612,7 +620,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                     dwell_s(&program),
                     &findings,
                 );
-                keep_report(link, &file, &dialect_name, &report, &findings)?;
+                keep_report(link, &file, &dialect_name, &report, &findings, false)?;
             }
             Ok(exit_code(&findings, exit_zero))
         }
@@ -642,6 +650,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                         ("dialect", dialect_name.as_str()),
                         ("steps", steps.as_str()),
                     ],
+                    false,
                 )?;
             }
             Ok(u8::from(tell_unread(trace, &limits)))
@@ -682,6 +691,7 @@ fn run(mut args: Vec<String>) -> Result<u8, Fail> {
                         ("program", file_name_of(&file).as_str()),
                         ("dialect", dialect_name.as_str()),
                     ],
+                    json,
                 )?;
             }
             // the stock is placed from the origin in force: a program that changes it is not the job that was carved
@@ -799,12 +809,14 @@ fn take_removal(args: &mut Vec<String>) -> Result<eh3d_cam_debugger::job::Remova
         rapids: take_switch(args, "--rapids"),
         part_z_mm: part_z,
         tolerance_mm: take_number(args, "--tolerance", job::DEFAULT_TOLERANCE_MM)?,
+        through_mm: take_number(args, "--through", 0.0)?,
     })
 }
 
 /// `clamps PROJECT.eh3d [--save FILE.txt]`: the clamps a project keeps, or the ones of a text file kept in it.
 fn clamps_command(mut args: Vec<String>) -> Result<u8, Fail> {
     let save = take_value(&mut args, "--save").map_err(Fail::Usage)?;
+    let clear = take_switch(&mut args, "--clear");
     let [project] = args.as_slice() else {
         return Err(Fail::Usage(
             "clamps takes one project: clamps PROJECT.eh3d [--save FILE.txt]".into(),
@@ -822,6 +834,12 @@ fn clamps_command(mut args: Vec<String>) -> Result<u8, Fail> {
         let text = String::from_utf8(bytes).map_err(|_| format!("{file}: not text"))?;
         let clamps = eh3d_cam_debugger::eh3dfile::parse_clamps(&text)
             .map_err(|e| Fail::Usage(format!("{file}: {e}")))?;
+        // an empty or wrong file must not take the clamps of the project away unasked
+        if clamps.is_empty() && !clear {
+            return Err(Fail::Usage(format!(
+                "{file}: it has no clamp; to take the clamps of the project away add --clear"
+            )));
+        }
         let told = eh3d_cam_debugger::eh3dfile::save_clamps(path, &clamps).map_err(Fail::Failed)?;
         for line in told {
             eprintln!("note: {line}");

@@ -9,7 +9,7 @@
 
 use crate::checks::{json_number, Collision};
 use crate::removal::{Comparison, Cutter, Shape, Stock, StockSpec};
-use eh3d_parser_gcode::Trace;
+use eh3d_parser_gcode::{Motion, Trace};
 
 /// The cell of a stock when the command does not say, in millimetres.
 pub const DEFAULT_CELL_MM: f64 = 0.5;
@@ -26,6 +26,8 @@ pub struct RemovalJob {
     /// The height of a flat part to compare with; `None` only works out what was removed.
     pub part_z_mm: Option<f64>,
     pub tolerance_mm: f64,
+    /// How far below the bottom of the stock a cut may go (a cut through the board), in millimetres.
+    pub through_mm: f64,
 }
 
 /// What a removal worked out.
@@ -37,6 +39,33 @@ pub struct RemovalResult {
     pub removed_mm3: f64,
     pub lowest_mm: f64,
     pub comparison: Option<Comparison>,
+    /// How far the deepest cut over the stock goes below its bottom, in millimetres (0 when none goes further than allowed).
+    pub below_stock_mm: f64,
+}
+
+/// How far below the bottom of the stock the moves that carve go, where they pass over it: the heights of the stock stop at its bottom, and would
+/// not show it.
+fn below_stock(trace: &Trace, job: &RemovalJob) -> f64 {
+    let s = &job.spec;
+    let r = job.cutter.diameter_mm / 2.0;
+    let mut deepest = 0.0_f64;
+    for m in &trace.segments {
+        if !job.rapids && (matches!(m.motion, Motion::Rapid) || !m.spindle_on) {
+            continue;
+        }
+        let over = m.from.x.max(m.to.x) + r >= s.x0_mm
+            && m.from.x.min(m.to.x) - r <= s.x0_mm + s.width_mm
+            && m.from.y.max(m.to.y) + r >= s.y0_mm
+            && m.from.y.min(m.to.y) - r <= s.y0_mm + s.depth_mm;
+        if over {
+            deepest = deepest.max(s.bottom_z_mm - m.from.z.min(m.to.z));
+        }
+    }
+    if deepest > job.through_mm + job.tolerance_mm {
+        deepest
+    } else {
+        0.0
+    }
 }
 
 fn number(text: &str, what: &str) -> Result<f64, String> {
@@ -94,6 +123,9 @@ pub fn run(trace: &Trace, job: &RemovalJob) -> Result<RemovalResult, String> {
     if !job.tolerance_mm.is_finite() || job.tolerance_mm < 0.0 {
         return Err("--tolerance must be 0 or more".into());
     }
+    if !job.through_mm.is_finite() || job.through_mm < 0.0 {
+        return Err("--through must be 0 or more".into());
+    }
     // only the cells whose centre is under the cutter are lowered: with bigger cells a path could pass between the centres and carve nothing
     if job.spec.cell_mm > job.cutter.diameter_mm / 2.0 {
         return Err(format!(
@@ -122,6 +154,7 @@ pub fn run(trace: &Trace, job: &RemovalJob) -> Result<RemovalResult, String> {
         removed_mm3: stock.removed_mm3(),
         lowest_mm: stock.lowest_mm(),
         comparison,
+        below_stock_mm: below_stock(trace, job),
     })
 }
 
@@ -139,6 +172,12 @@ pub fn text(r: &RemovalResult) -> String {
                 c.left_mm3, c.cells_left, c.overcut_mm3, c.cells_overcut, c.worst_overcut_mm
             ));
         }
+    }
+    if r.below_stock_mm > 0.0 {
+        out.push_str(&format!(
+            "ALERT   a cut goes {:.3} mm below the bottom of the stock (--through MM allows a cut through it)\n",
+            r.below_stock_mm
+        ));
     }
     out
 }
@@ -214,7 +253,7 @@ pub fn report_json(r: &RemovalResult, c: &ClampReport) -> String {
         })
         .collect();
     format!(
-        "{{\"moves\":{},\"cells\":[{},{}],\"removed_mm3\":{},\"lowest_mm\":{},\"comparison\":{},\"clamps\":{},\"tool_diameter_mm\":{},\"collisions\":[{}]}}",
+        "{{\"moves\":{},\"cells\":[{},{}],\"removed_mm3\":{},\"lowest_mm\":{},\"comparison\":{},\"clamps\":{},\"tool_diameter_mm\":{},\"collisions\":[{}],\"below_stock_mm\":{}}}",
         r.moves,
         r.cells.0,
         r.cells.1,
@@ -223,7 +262,8 @@ pub fn report_json(r: &RemovalResult, c: &ClampReport) -> String {
         comparison,
         c.clamps,
         json_number(c.tool_diameter_mm),
-        hits.join(",")
+        hits.join(","),
+        json_number(r.below_stock_mm)
     )
 }
 
@@ -239,6 +279,7 @@ pub fn report_exit_code(r: &RemovalResult, c: &ClampReport, strict: bool) -> u8 
 /// The exit code of a removal: 1 when something was cut below the part, 3 (a warning) when material is left above it, 0 otherwise (and with no part nothing can be said, so 0).
 pub fn exit_code(r: &RemovalResult) -> u8 {
     match &r.comparison {
+        _ if r.below_stock_mm > 0.0 => 1,
         Some(c) if c.cells_overcut > 0 => 1,
         Some(c) if c.cells_left > 0 => 3,
         _ => 0,

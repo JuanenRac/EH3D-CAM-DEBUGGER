@@ -14,13 +14,16 @@ rem Builds EH3D-CAM-DEBUGGER (release).
 cd /d "%~dp0"
 set "TARGET_DIR=target"
 if defined CARGO_TARGET_DIR set "TARGET_DIR=%CARGO_TARGET_DIR%"
+set "FAILED="
 where cargo >nul 2>nul
 if errorlevel 1 (
     echo Rust is not installed. Get it from https://rustup.rs
+    set "FAILED=1"
     goto :end
 )
 cargo build --release
 if errorlevel 1 (
+    set "FAILED=1"
     echo.
     echo Build FAILED.
 ) else (
@@ -29,3 +32,4 @@ if errorlevel 1 (
 )
 :end
 if not defined NOPAUSE pause
+if defined FAILED exit /b 1

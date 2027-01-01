@@ -18,6 +18,13 @@ fn read(name: &str) -> String {
     std::fs::read_to_string(root().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
+#[test]
+fn a_build_that_fails_ends_build_bat_with_an_error() {
+    let text = read("build.bat").replace("\r\n", "\n");
+    assert!(text.contains("if defined FAILED exit /b 1"), "{text}");
+    assert_eq!(text.matches("set \"FAILED=1\"").count(), 2, "{text}");
+}
+
 fn words(s: &str) -> Vec<String> {
     s.split_whitespace().map(str::to_string).collect()
 }

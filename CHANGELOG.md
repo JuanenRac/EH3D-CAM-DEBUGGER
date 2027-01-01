@@ -7,6 +7,12 @@ All notable changes to this project are documented here.
 - **`steps` and `removal` say what the reader did not understand (fix):** they end with code 1 when a line could not be read, instead of listing or carving an incomplete program as if it were whole.
 - **`removal` refuses a cell too big for the tool (fix):** with cells wider than half the diameter a thin cutter carved nothing and the job passed.
 - The README no longer offers macOS programs, which are not built.
+- **A tool change with the spindle on, or with the tool in the material, is an alert (changes what `check` gives):** `M6` passed with no word said.
+- **`removal` tells of a cut below the bottom of the stock (changes what it gives):** the height was stopped at the bottom, and a cutter going into the table ended with code 0. It is exit code 1 now; `--through MM` allows a cut through the board.
+- **`clamps --save` no longer takes the clamps away with an empty file (fix):** it needs `--clear`.
+- **`check --json --to-server` prints JSON only (fix):** the line about the copy kept on the server goes to the error output.
+- The window gives the same exit code 3 as the command line for warnings, and its status bar names a wrong setting instead of only saying that something changed.
+- `build.bat` ends with an error when the build fails or Rust is not installed.
 
 ### Changed
 

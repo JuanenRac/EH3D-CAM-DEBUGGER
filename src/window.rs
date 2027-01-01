@@ -884,7 +884,17 @@ impl Window {
         )
     }
 
-    /// The exit code the command line would give for this program: 1 with an alert, 2 with only warnings, 0 with nothing.
+    /// What the status bar says, and whether it is a problem. An error of a setting is told before the notice that the settings changed: it is why
+    /// the analysis was not made again.
+    pub fn status_line(&self) -> (String, bool) {
+        if self.stale && !self.status.is_problem() {
+            (Msg::Stale.tr(self.lang).to_string(), true)
+        } else {
+            (self.status.text(self.lang), self.status.is_problem())
+        }
+    }
+
+    /// The exit code the command line would give for this program: 1 with an alert, 3 with only warnings, 0 with nothing.
     pub fn exit_code(&self) -> Option<u8> {
         let a = self.analysis.as_ref()?;
         Some(if has_alerts(&a.findings) {
@@ -892,7 +902,7 @@ impl Window {
         } else if a.findings.is_empty() {
             0
         } else {
-            2
+            3
         })
     }
 
@@ -1191,11 +1201,23 @@ mod tests {
         let p = s.write("w.nc", "G21 G90\nG0 Z5\nG1 Z-1 F100\nG1 X5 F100\nM2\n");
         let mut w = Window::new(Lang::En);
         assert!(w.open_program(&p));
-        assert_eq!(w.exit_code(), Some(2));
+        assert_eq!(w.exit_code(), Some(3));
         w.set_strict(true);
         assert!(w.analyse());
         assert_eq!(w.exit_code(), Some(1));
         assert_eq!(w.analysis.as_ref().unwrap().warnings(), 0);
+    }
+
+    #[test]
+    fn the_status_bar_names_a_wrong_setting_and_not_only_that_something_changed() {
+        let s = Scratch::new("status");
+        let p = s.write("w.nc", "G21 G90\nG0 Z5\nM2\n");
+        let mut w = Window::new(Lang::En);
+        assert!(w.open_program(&p));
+        set(&mut w, Key::MaxFeed, "abc");
+        assert!(w.stale);
+        assert!(!w.analyse());
+        assert_eq!(w.status_line(), (w.status.text(Lang::En), true));
     }
 
     #[test]

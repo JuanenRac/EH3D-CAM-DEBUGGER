@@ -74,6 +74,10 @@ pub enum Fact {
     LeftOn {
         laser: bool,
     },
+    /// `M6` with the spindle on (`running`), or else with the tool below the surface.
+    ToolChange {
+        running: bool,
+    },
     /// The program has no move: the checks had nothing to look at.
     NoMove,
     /// `G41`/`G42` could not be followed with the table of cutters.
@@ -408,6 +412,30 @@ fn translated(fact: Option<&Fact>, lang: Lang) -> Option<String> {
                 "{0} anula o desvio de G92: a máquina pode mover-se a partir de uma origem diferente da verificada",
             ],
             &[code],
+        ),
+        Fact::ToolChange { running: true } => say(
+            [
+                "se cambia la herramienta (M6) con el husillo en marcha",
+                "das Werkzeug wird (M6) bei laufender Spindel gewechselt",
+                "l'outil est changé (M6) avec la broche en marche",
+                "l'utensile viene cambiato (M6) con il mandrino in moto",
+                "スピンドルが回ったまま工具交換（M6）します",
+                "主轴运转时换刀（M6）",
+                "a ferramenta é trocada (M6) com a árvore em rotação",
+            ],
+            &[],
+        ),
+        Fact::ToolChange { running: false } => say(
+            [
+                "se cambia la herramienta (M6) estando por debajo de la superficie",
+                "das Werkzeug wird (M6) unterhalb der Oberfläche gewechselt",
+                "l'outil est changé (M6) alors qu'il est sous la surface",
+                "l'utensile viene cambiato (M6) mentre è sotto la superficie",
+                "工具が表面より下にある状態で工具交換（M6）します",
+                "刀具低于表面时换刀（M6）",
+                "a ferramenta é trocada (M6) quando está abaixo da superfície",
+            ],
+            &[],
         ),
         Fact::NoEnd => say(
             [

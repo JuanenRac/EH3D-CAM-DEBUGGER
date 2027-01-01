@@ -6,8 +6,8 @@
 //! The checks of the plunge feed and of how a program ends, the summary of a program and `check --json`.
 
 use eh3d_cam_debugger::checks::{
-    add_machining, add_origin_changes, add_tool, check, check_json, follow, json_string, summary,
-    Clamp, Finding, Level, Limits, Machining,
+    add_machining, add_origin_changes, add_spindle_speed, add_tool, check, check_json, follow,
+    json_string, summary, Clamp, Finding, Level, Limits, Machining,
 };
 use eh3d_cam_debugger::lang::Lang;
 use eh3d_cam_debugger::window::Window;
@@ -32,6 +32,29 @@ fn plunge_limit(mm_min: f64) -> Limits {
         max_plunge_mm_min: Some(mm_min),
         ..Limits::default()
     }
+}
+
+// ---- a tool change ----
+
+#[test]
+fn a_tool_change_with_the_spindle_on_or_the_tool_in_the_material_is_an_alert() {
+    let told = |text: &str| {
+        let program = parse(text, Dialect::Grbl);
+        let moves = interpret(&program);
+        let mut found = Vec::new();
+        add_spindle_speed(&mut found, &program, &moves, 0.0);
+        found
+            .into_iter()
+            .map(|f| (f.line, f.level, f.message))
+            .collect::<Vec<_>>()
+    };
+    let running = told("G21 G90\nM3 S10000\nM6 T2\nM5\nM2\n");
+    assert_eq!(running.len(), 1, "{running:?}");
+    assert_eq!((running[0].0, running[0].1), (3, Level::Alert));
+    let inside = told("G21 G90\nG1 Z-1 F100\nM6 T2\nM2\n");
+    assert_eq!(inside.len(), 1, "{inside:?}");
+    assert!(inside[0].2.contains("below the surface"), "{inside:?}");
+    assert!(told("G21 G90\nM3 S10000\nG0 Z5\nM5\nM6 T2\nM2\n").is_empty());
 }
 
 // ---- another work origin ----
