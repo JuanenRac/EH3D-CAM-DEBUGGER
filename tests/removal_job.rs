@@ -412,7 +412,11 @@ fn the_removal_report_is_one_json_object_with_the_collisions() {
     assert_eq!(out.lines().count(), 1, "{out}");
     assert!(out.starts_with("{\"moves\":"), "{out}");
     assert!(out.contains("\"comparison\":null,\"clamps\":0"), "{out}");
-    assert!(out.trim_end().ends_with("\"collisions\":[]}"), "{out}");
+    assert!(
+        out.trim_end()
+            .ends_with("\"collisions\":[],\"below_stock_mm\":0}"),
+        "{out}"
+    );
     let more = ["--part-z", "-1", "--clamp", CROSSED];
     let (code, out, _) = cli(&[&base[..], &more[..]].concat());
     assert_eq!(code, Some(1), "{out}");
