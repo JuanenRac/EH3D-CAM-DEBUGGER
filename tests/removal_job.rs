@@ -56,7 +56,28 @@ fn job(part_z: Option<f64>) -> RemovalJob {
         rapids: false,
         part_z_mm: part_z,
         tolerance_mm: 0.01,
+        through_mm: 0.0,
     }
+}
+
+#[test]
+fn a_cut_below_the_bottom_of_the_stock_is_an_alert_unless_it_is_allowed() {
+    let deep = interpret(&parse(
+        "G21 G90\nM3 S1000\nG0 Z5\nG0 X10 Y10\nG1 Z-9 F100\nG1 X20 F200\nG0 Z5\nM5\nM2\n",
+        Dialect::Grbl,
+    ));
+    let mut j = job(None);
+    let r = run(&deep, &j).unwrap();
+    assert!(
+        (r.below_stock_mm - 4.0).abs() < 1e-9,
+        "{}",
+        r.below_stock_mm
+    );
+    assert_eq!(exit_code(&r), 1);
+    assert!(text(&r).contains("below the bottom of the stock"));
+    j.through_mm = 4.0;
+    let r = run(&deep, &j).unwrap();
+    assert_eq!((r.below_stock_mm, exit_code(&r)), (0.0, 0));
 }
 
 fn trace() -> eh3d_parser_gcode::Trace {
@@ -290,6 +311,12 @@ fn the_clamps_of_the_project_join_the_check_and_the_commands_keep_them() {
     let (code, out, err) = cli(&["clamps", p, "--save", list.to_str().unwrap()]);
     assert_eq!(code, Some(0), "{err}");
     assert!(out.contains("1 clamp(s) kept"), "{out}");
+    // an empty list takes nothing away unless that is asked for
+    let empty = dir.join("empty.txt");
+    std::fs::write(&empty, "# nothing\n").unwrap();
+    let (code, _, err) = cli(&["clamps", p, "--save", empty.to_str().unwrap()]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("--clear"), "{err}");
     let (code, out, _) = cli(&["clamps", p]);
     assert_eq!(code, Some(0));
     assert!(out.contains("10,10,20,20,5"), "{out}");
@@ -385,7 +412,11 @@ fn the_removal_report_is_one_json_object_with_the_collisions() {
     assert_eq!(out.lines().count(), 1, "{out}");
     assert!(out.starts_with("{\"moves\":"), "{out}");
     assert!(out.contains("\"comparison\":null,\"clamps\":0"), "{out}");
-    assert!(out.trim_end().ends_with("\"collisions\":[]}"), "{out}");
+    assert!(
+        out.trim_end()
+            .ends_with("\"collisions\":[],\"below_stock_mm\":0}"),
+        "{out}"
+    );
     let more = ["--part-z", "-1", "--clamp", CROSSED];
     let (code, out, _) = cli(&[&base[..], &more[..]].concat());
     assert_eq!(code, Some(1), "{out}");

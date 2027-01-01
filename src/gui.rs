@@ -423,11 +423,7 @@ impl App {
         let lang = self.win.lang;
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal(|ui| {
-                let (text, problem) = if self.win.stale {
-                    (Msg::Stale.tr(lang).to_string(), true)
-                } else {
-                    (self.win.status.text(lang), self.win.status.is_problem())
-                };
+                let (text, problem) = self.win.status_line();
                 ui.label(egui::RichText::new(text).color(if problem { DANGER } else { OK }));
                 if self.win.truncated {
                     let note = fill(Msg::Truncated.tr(lang), &[&MAX_DRAWN.to_string()]);

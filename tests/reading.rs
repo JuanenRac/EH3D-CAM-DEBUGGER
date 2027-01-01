@@ -203,9 +203,12 @@ fn the_report_of_a_check_is_kept_on_the_server_as_json_whether_the_text_or_the_j
     );
     let (code, out, err) = run(&["check", &f, "--json", "--config", &cfg, "--to-server"]);
     assert!(matches!(code, Some(0) | Some(3)), "{code:?} {err}");
+    // the standard output is the JSON object and nothing else
+    assert!(out.trim().ends_with('}'), "{out}");
+    assert!(!out.contains("kept on the server"), "{out}");
     assert!(
-        out.contains("kept on the server: p.nc.report.json as a-7"),
-        "{out}"
+        err.contains("kept on the server: p.nc.report.json as a-7"),
+        "{err}"
     );
     let heads = handle.join().unwrap();
     for head in &heads {

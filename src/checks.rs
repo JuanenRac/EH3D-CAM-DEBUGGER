@@ -510,13 +510,15 @@ pub fn add_dialect_hint(findings: &mut [Finding], program: &Program) {
 
 /// Adds what [`check`] cannot tell from the moves alone: a cut with `M3` or `M4` in force and the speed at 0, where the spindle does not turn. It is an alert when the program wrote
 /// that speed (`S0`), and a warning when no `S` has been given by that line: GRBL leaves the spindle at 0 then, another controller may keep the speed of an earlier job. In the laser mode
-/// `S0` is the laser off, which [`check`] tells as a cut with the spindle off.
+/// `S0` is the laser off, which [`check`] tells as a cut with the spindle off. A tool change with the spindle on, or with the tool below the
+/// surface, is told here too ([`add_tool_changes`]).
 pub fn add_spindle_speed(
     findings: &mut Vec<Finding>,
     program: &Program,
     trace: &Trace,
     surface_z: f64,
 ) {
+    add_tool_changes(findings, program, trace, surface_z);
     // the first line with a speed the reader takes (a negative one is ignored by it)
     let given = program
         .blocks
@@ -551,6 +553,42 @@ pub fn add_spindle_speed(
     // in the order of the program; one line that is many moves (a drilling cycle) says it once
     findings.sort_by_key(|f| f.line);
     findings.dedup_by(|a, b| a.line == b.line && a.message == b.message);
+}
+
+/// A tool change (`M6`) with the spindle on, or with the tool below the surface: both are alerts.
+fn add_tool_changes(findings: &mut Vec<Finding>, program: &Program, trace: &Trace, surface_z: f64) {
+    let mut on = false;
+    for block in &program.blocks {
+        if has_word(block, 'M', 3.0) || has_word(block, 'M', 4.0) {
+            on = true;
+        }
+        if has_word(block, 'M', 5.0) {
+            on = false;
+        }
+        if has_word(block, 'M', 6.0) {
+            if on {
+                findings.push(Finding {
+                    line: block.line,
+                    level: Level::Alert,
+                    fact: Some(Fact::ToolChange { running: true }),
+                    message: "the tool is changed (M6) with the spindle on".into(),
+                });
+            }
+            let before = trace.segments.iter().rev().find(|s| s.line < block.line);
+            if before.is_some_and(|s| s.to.z < surface_z - EPS) {
+                findings.push(Finding {
+                    line: block.line,
+                    level: Level::Alert,
+                    fact: Some(Fact::ToolChange { running: false }),
+                    message: "the tool is changed (M6) while it is below the surface".into(),
+                });
+            }
+        }
+        // nothing after the end of the program is run
+        if has_word(block, 'M', 2.0) || has_word(block, 'M', 30.0) {
+            break;
+        }
+    }
 }
 
 /// Adds what the moves cannot show: the program changes the origin its positions are measured from. A work coordinate system other than
